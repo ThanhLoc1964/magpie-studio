@@ -1,0 +1,36 @@
+# Dependencies, virtualenvs, caches & temp
+node_modules/
+.venv/
+.cache/
+.tmp/
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+
+# Generated studio outputs (videos, posters, images, slides)
+output/*
+!output/.gitkeep
+
+# Local user video projects (keep built-in demo sample only)
+projects/*
+!projects/demo-ca-phe-sua-da/
+projects/*/public/audio/*.wav
+projects/*/public/bgm/*.wav
+projects/*/public/sfx/*.wav
+projects/*/previews/
+projects/*/timeline.json
+
+# Local user media assets
+assets/media/
+
+# Internal design scratchpad & generated Remotion bindings
+.impeccable/
+src/active-project.ts
+src/.active-illustrations.tsx
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

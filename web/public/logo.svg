@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Logo Lộc Chôm Chỉa">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141B2D"/>
+      <stop offset="100%" stop-color="#0B0F19"/>
+    </linearGradient>
+    <linearGradient id="playGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Studio Badge -->
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#bgGrad)" stroke="#263248" stroke-width="4"/>
+
+  <!-- Subtle sparkle top-right -->
+  <path d="M95 19 L97.5 24.5 L103 27 L97.5 29.5 L95 35 L92.5 29.5 L87 27 L92.5 24.5 Z" fill="#FDE047"/>
+
+  <!-- Raccoon Ears -->
+  <path d="M24 44 L20 19 C19.5 16 23 14 26 16 L46 28 Z" fill="#94A3B8" stroke="#0B0F19" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M26 39 L24.5 23.5 L39 31 Z" fill="#FDE6C4"/>
+
+  <path d="M90 44 L94 19 C94.5 16 91 14 88 16 L68 28 Z" fill="#94A3B8" stroke="#0B0F19" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M88 39 L89.5 23.5 L75 31 Z" fill="#FDE6C4"/>
+
+  <!-- Bandit Mask Tie Tail (peeking on right) -->
+  <path d="M95 52 Q107 47 109 55 Q102 58 94 58 Z" fill="#2563EB" stroke="#0B0F19" stroke-width="3.5" stroke-linejoin="round"/>
+
+  <!-- Raccoon Head Base -->
+  <path d="M19 60 C19 36 37 24 57 24 C77 24 95 36 95 60 C95 81 79 95 57 95 C35 95 19 81 19 60 Z" fill="#CBD5E1" stroke="#0B0F19" stroke-width="4.5"/>
+
+  <!-- Cheek tufts (white cream lower face) -->
+  <path d="M24 68 C29 85 43 93 57 93 C71 93 85 85 90 68 C81 65 70 67 57 67 C44 67 33 65 24 68 Z" fill="#F8FAFC"/>
+
+  <!-- Forehead stripe -->
+  <path d="M52 25 L62 25 L60 44 L54 44 Z" fill="#475569"/>
+
+  <!-- Cobalt Bandit Domino Mask -->
+  <path d="M21 54 C24 43 38 41 51 47 C54 48.5 60 48.5 63 47 C76 41 90 43 93 54 C95 63 85 71 72 69 C64 68 61 63 57 63 C53 63 50 68 42 69 C29 71 19 63 21 54 Z" fill="#1D4ED8" stroke="#0B0F19" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Left Eye (sneaky glance right) -->
+  <ellipse cx="40" cy="56" rx="7.5" ry="8" fill="#FFFFFF" stroke="#0B0F19" stroke-width="2.5"/>
+  <circle cx="42.5" cy="56.5" r="3.6" fill="#0B0F19"/>
+  <circle cx="44" cy="54.2" r="1.5" fill="#FFFFFF"/>
+
+  <!-- Right Eye (cheeky wink) -->
+  <path d="M66 57 Q74 49 82 57" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Cute Snout / Nose & Smirk -->
+  <ellipse cx="57" cy="70" rx="6.5" ry="4.8" fill="#0F172A"/>
+  <ellipse cx="55.5" cy="68.5" rx="2" ry="1.2" fill="#64748B"/>
+  <path d="M48 78 Q57 85 68 76" fill="none" stroke="#0F172A" stroke-width="3.6" stroke-linecap="round"/>
+
+  <!-- Stolen Glowing Golden Play Button Gem (bottom-right) -->
+  <g transform="translate(68, 69) rotate(-10)">
+    <rect x="0" y="0" width="38" height="32" rx="10" fill="url(#playGrad)" stroke="#0B0F19" stroke-width="4"/>
+    <polygon points="15,9 28,16 15,23" fill="#0B0F19"/>
+  </g>
+
+  <!-- Cheeky Little Paw Grabbing the Play Button -->
+  <g transform="translate(62, 86)">
+    <ellipse cx="11" cy="11" rx="11" ry="8.5" fill="#475569" stroke="#0B0F19" stroke-width="3.8"/>
+    <circle cx="6" cy="5" r="3.2" fill="#64748B" stroke="#0B0F19" stroke-width="2.5"/>
+    <circle cx="12" cy="3.5" r="3.2" fill="#64748B" stroke="#0B0F19" stroke-width="2.5"/>
+    <circle cx="18" cy="5.5" r="3.2" fill="#64748B" stroke="#0B0F19" stroke-width="2.5"/>
+  </g>
+</svg>

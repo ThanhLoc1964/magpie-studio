@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Viet 2D Video Studio Configuration",
+  "type": "object",
+  "properties": {
+    "paths": {
+      "type": "object",
+      "description": "Configure where videos, projects, caches, and temp files are stored (point to D: or E: to avoid filling C: drive).",
+      "properties": {
+        "outputDir": { "type": "string", "default": "./output" },
+        "projectsDir": { "type": "string", "default": "./projects" },
+        "cacheDir": { "type": "string", "default": "./.cache" },
+        "tempDir": { "type": "string", "default": "./.tmp" },
+        "assetsDir": { "type": "string", "default": "./assets" },
+        "npmCacheDir": { "type": "string", "default": "./.cache/npm" },
+        "browserCacheDir": { "type": "string", "default": "./.cache/browser" },
+        "venvDir": { "type": "string", "default": "./.venv" }
+      }
+    },
+    "render": {
+      "type": "object",
+      "properties": {
+        "browserExecutable": { "type": "string", "description": "'auto' (reuse Chrome/Edge), 'bundled' (download headless shell to project), or explicit path" },
+        "concurrency": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "crf": { "type": "integer", "minimum": 1, "maximum": 51 },
+        "fps": { "type": "integer", "enum": [24, 30, 60] },
+        "codec": { "type": "string", "enum": ["h264", "h265", "vp8", "vp9"] },
+        "pixelFormat": { "type": "string", "default": "yuv420p" },
+        "cleanupTempAfterRender": { "type": "boolean", "default": true }
+      }
+    },
+    "tts": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["auto", "vieneu-hf-space", "vieneu-local"],
+          "description": "'auto' tries Hugging Face Space first and auto-falls back to local offline ONNX; 'vieneu-local' is 100% offline; 'vieneu-hf-space' is cloud-only."
+        },
+        "spaceUrl": { "type": "string" },
+        "local": {
+          "type": "object",
+          "properties": {
+            "precision": { "type": "string", "enum": ["int8", "fp32"] },
+            "mode": { "type": "string", "enum": ["default", "v3nano"] },
+            "backend": { "type": "string", "enum": ["onnx", "auto"] }
+          }
+        },
+        "defaultVoice": {
+          "type": "string",
+          "enum": [
+            "Hải Đăng",
+            "Ngọc Huyền",
+            "Mai Anh",
+            "Thùy Dung",
+            "Trúc Ly",
+            "Thiện Minh",
+            "Thiền Tâm Đức",
+            "Quang Sơn",
+            "Ngọc Trân",
+            "Adam bựa"
+          ]
+        },
+        "refAudioPath": { "type": ["string", "null"] },
+        "temperature": { "type": "number", "minimum": 0.1, "maximum": 1.5 },
+        "topK": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "topP": { "type": "number", "minimum": 0.1, "maximum": 1.0 },
+        "repetitionPenalty": { "type": "number", "minimum": 1.0, "maximum": 2.0 },
+        "maxNewFrames": { "type": "integer", "minimum": 50, "maximum": 1200 },
+        "maxChars": { "type": "integer", "minimum": 64, "maximum": 400 },
+        "usePyvi": { "type": "boolean" },
+        "scenePaddingSec": { "type": "number", "minimum": 0, "maximum": 3 },
+        "introSilenceSec": { "type": "number", "minimum": 0, "maximum": 2 },
+        "outroSilenceSec": { "type": "number", "minimum": 0, "maximum": 3 },
+        "cacheEnabled": { "type": "boolean" },
+        "retryCount": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "timeoutMs": { "type": "integer", "minimum": 5000 }
+      }
+    },
+    "branding": {
+      "type": "object",
+      "properties": {
+        "channelName": { "type": "string" },
+        "defaultAspect": { "type": "string", "enum": ["9:16", "16:9", "1:1"] },
+        "defaultTheme": { "type": "string" },
+        "showProgressBar": { "type": "boolean" },
+        "showChannelBadge": { "type": "boolean" }
+      }
+    }
+  }
+}

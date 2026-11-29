@@ -1,0 +1,118 @@
+{
+  "slug": "demo-ca-phe-sua-da",
+  "title": "Cà Phê Sữa Đá Việt Nam",
+  "subtitle": "Ly cà phê làm mê mẩn thế giới",
+  "channelName": "Kể Chuyện 2D",
+  "aspect": "9:16",
+  "fps": 30,
+  "voice": "Hải Đăng",
+  "defaultTheme": "warm-folk",
+  "showProgressBar": true,
+  "showChannelBadge": true,
+  "scenes": [
+    {
+      "id": "s01-hook",
+      "type": "intro-hook",
+      "theme": "night-mystery",
+      "background": "night-hill",
+      "heading": "Có thể bạn chưa biết!",
+      "illustration": "coffeeSilhouette",
+      "narration": "Có một thức uống vỉa hè của Việt Nam từng khiến cả thế giới phải ngả mũ thán phục."
+    },
+    {
+      "id": "s02-title",
+      "type": "title-hero",
+      "theme": "sunburst-amber",
+      "background": "sunburst",
+      "heading": "CÀ PHÊ SỮA ĐÁ",
+      "subheading": "Biểu tượng đậm đà của người Việt",
+      "illustration": "coffeeCupMascot",
+      "narration": "Chào mừng bạn đến với Kể Chuyện 2D! Tập này, chúng ta cùng khám phá câu chuyện đằng sau ly cà phê sữa đá trứ danh."
+    },
+    {
+      "id": "s03-origin",
+      "type": "narrative",
+      "theme": "warm-folk",
+      "background": "terraced-hills",
+      "showHouse": true,
+      "pill": {
+        "text": "Tây Nguyên · Buôn Ma Thuột · Robusta",
+        "icon": "pin"
+      },
+      "illustration": "coffeePhin",
+      "stats": [
+        {
+          "value": "Top 2",
+          "label": "Xuất khẩu cà phê thế giới",
+          "icon": "globe"
+        }
+      ],
+      "narration": "Hạt cà phê Robusta trồng trên đất đỏ bazan Tây Nguyên tạo nên vị đắng đậm đặc trưng, đưa Việt Nam lên vị trí xuất khẩu lớn thứ hai thế giới."
+    },
+    {
+      "id": "s04-history",
+      "type": "timeline-flow",
+      "theme": "paper-editorial",
+      "background": "paper-grid",
+      "pill": {
+        "text": "Thế kỷ 19 · Sự sáng tạo từ thiếu thốn",
+        "icon": "clock"
+      },
+      "flow": {
+        "items": ["Cà phê phin Pháp", "Sữa đặc có đường", "Cà phê sữa đá"]
+      },
+      "illustration": "coffeePhin",
+      "narration": "Thế kỷ mười chín, khi sữa tươi còn khan hiếm và khó bảo quản, người Việt đã sáng tạo ra cách kết hợp cà phê phin với sữa đặc có đường."
+    },
+    {
+      "id": "s05-variants",
+      "type": "showcase-swatches",
+      "theme": "warm-folk",
+      "background": "solid-gradient",
+      "pill": {
+        "text": "Nhiều biến tấu độc đáo",
+        "icon": "sparkles"
+      },
+      "illustration": "coffeeVariant",
+      "swatches": [
+        {
+          "label": "Nâu đá truyền thống",
+          "color": "#9A5B2C",
+          "variant": "classic"
+        },
+        {
+          "label": "Bạc xỉu béo nhẹ",
+          "color": "#DFB88C",
+          "variant": "bacxiu"
+        },
+        {
+          "label": "Cà phê trứng",
+          "color": "#F6C84C",
+          "tag": "Hà Nội",
+          "variant": "egg"
+        }
+      ],
+      "narration": "Từ nền tảng đó, người Việt còn sáng tạo thêm bạc xỉu thơm béo, cà phê trứng Hà Nội, và cả cà phê muối Huế gây sốt toàn cầu."
+    },
+    {
+      "id": "s06-outro",
+      "type": "outro-poll",
+      "theme": "royal-finale",
+      "background": "sunburst",
+      "poll": {
+        "question": "Tập sau bạn muốn xem gì?",
+        "optionA": {
+          "label": "Phở Hà Nội",
+          "illustration": "phoBowl",
+          "color": "#F59E0B"
+        },
+        "optionB": {
+          "label": "Bánh Mì Việt",
+          "illustration": "banhMi",
+          "color": "#38BDF8"
+        }
+      },
+      "narration": "Tập sau bạn muốn mình kể về Phở Hà Nội hay Bánh Mì Việt Nam? Hãy bình luận ngay bên dưới nhé!"
+    }
+  ]
+}

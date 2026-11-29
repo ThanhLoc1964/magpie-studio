@@ -1,0 +1,67 @@
+{
+  "$schema": "./studio.config.schema.json",
+  "paths": {
+    "outputDir": "./output",
+    "projectsDir": "./projects",
+    "cacheDir": "./.cache",
+    "tempDir": "./.tmp",
+    "assetsDir": "./assets",
+    "npmCacheDir": "./.cache/npm",
+    "browserCacheDir": "./.cache/browser",
+    "venvDir": "./.venv"
+  },
+  "render": {
+    "browserExecutable": "auto",
+    "concurrency": 2,
+    "crf": 18,
+    "fps": 30,
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "cleanupTempAfterRender": true
+  },
+  "tts": {
+    "provider": "auto",
+    "spaceUrl": "https://nam194-vieneu-tts-v3-turbo.hf.space",
+    "defaultVoice": "Hải Đăng",
+    "refAudioPath": null,
+    "temperature": 0.8,
+    "topK": 25,
+    "topP": 0.95,
+    "repetitionPenalty": 1.2,
+    "maxNewFrames": 300,
+    "maxChars": 200,
+    "usePyvi": true,
+    "local": {
+      "precision": "int8",
+      "mode": "default",
+      "backend": "onnx"
+    },
+    "scenePaddingSec": 0.4,
+    "introSilenceSec": 0.25,
+    "outroSilenceSec": 0.6,
+    "cacheEnabled": true,
+    "retryCount": 2,
+    "timeoutMs": 60000
+  },
+  "branding": {
+    "channelName": "Kể Chuyện 2D",
+    "defaultAspect": "9:16",
+    "defaultTheme": "warm-folk",
+    "showProgressBar": false,
+    "showChannelBadge": false
+  },
+  "media": {
+    "imageProvider": "auto",
+    "stockProvider": "auto",
+    "comfyuiUrl": "http://127.0.0.1:8188",
+    "geminiModel": "imagen-3.0-generate-002",
+    "openaiModel": "gpt-image-1",
+    "hfModel": "black-forest-labs/FLUX.1-schnell"
+  },
+  "web": {
+    "publicUrl": "https://studio.locchomchia.io.vn",
+    "allowedOrigins": [
+      "https://studio.locchomchia.io.vn"
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "id": "phan-tich-paper-cong-nghe",
+  "name": "Phân tích Paper AI / Kiến trúc Công nghệ",
+  "category": "tech",
+  "description": "Biến bài báo nghiên cứu, tài liệu kỹ thuật hoặc chủ đề AI/An ninh mạng thành video trực quan với sơ đồ luồng và so sánh hiệu năng.",
+  "aspect": "9:16",
+  "targetDurationSec": 75,
+  "recommendedStyleId": "tech-blueprint",
+  "recommendedVoice": "Thiện Minh",
+  "recommendedBgm": "mystery",
+  "sceneBlueprint": [
+    "Cảnh 1 (intro-hook): Vấn đề hóc búa mà các hệ thống cũ đang gặp phải.",
+    "Cảnh 2 (title-hero): Tên bài báo / công nghệ & ý tưởng đột phá trong 1 câu.",
+    "Cảnh 3 (split-compare): So sánh cách làm cũ vs cách tiếp cận mới.",
+    "Cảnh 4 (timeline-flow): Kiến trúc / pipeline xử lý 3–4 tầng rõ ràng.",
+    "Cảnh 5 (narrative): Cơ chế cốt lõi minh họa bằng sơ đồ SVG dễ hiểu.",
+    "Cảnh 6 (milestone-trophy): Kết quả benchmark / con số cải thiện thực tế.",
+    "Cảnh 7 (outro-poll): Hỏi người xem muốn áp dụng công nghệ này vào bài toán nào."
+  ],
+  "promptTemplate": "Hãy phân tích chủ đề/tài liệu công nghệ sau thành video khoảng {{duration}} giây: \"{{topic}}\".\nĐối tượng người xem: {{audience}}.\nGiải thích trực quan bằng sơ đồ SVG 2D dễ hiểu, giữ thuật ngữ tiếng Anh chuẩn ở phụ đề và viết narration dễ đọc cho VieNeu-TTS. Nêu rõ vấn đề cũ, kiến trúc mới, và số liệu kết quả thực tế.\nGhi chú thêm: {{notes}}"
+}

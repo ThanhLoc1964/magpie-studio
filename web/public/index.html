@@ -1,0 +1,1369 @@
+<!doctype html>
+<html lang="vi" data-theme="dark" data-studio-skin="darkroom">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lộc Chôm Chỉa · Xưởng Sáng Tạo Đa Phương Tiện</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Lora:wght@600;700&family=Oswald:wght@600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Compact Mobile Header (Visible <= 860px) -->
+  <header class="mobile-topbar">
+    <button class="icon-btn mobile-menu-btn" id="btn-mobile-nav" type="button" aria-label="Mở danh mục xưởng" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div class="mobile-brand">
+      <img src="/logo.svg" alt="" width="24" height="24" />
+      <span>Lộc Chôm Chỉa</span>
+    </div>
+    <button class="btn-ghost btn-xs" id="btn-mobile-jobs" type="button">Tiến trình</button>
+  </header>
+
+  <div class="sidebar-scrim hidden" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <!-- ==================== LEFT STUDIO RAIL ==================== -->
+    <aside class="sidebar" id="app-sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <img src="/logo.svg" alt="Logo Lộc Chôm Chỉa" width="32" height="32" />
+        </div>
+        <div class="brand-copy">
+          <div class="brand-name">Lộc Chôm Chỉa</div>
+          <div class="brand-sub">Xưởng Sáng Tạo</div>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Không gian xưởng</div>
+        <nav class="nav-list" aria-label="Điều hướng chính">
+          <button class="nav-item active" data-tab="studio" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+            <span>Sân khấu dựng</span>
+          </button>
+          <button class="nav-item" data-tab="videos" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+            <span>Thư viện</span>
+            <span class="nav-count" id="count-videos">0</span>
+          </button>
+          <button class="nav-item" data-tab="styles" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+            <span>Mẫu Phong Cách</span>
+            <span class="nav-count" id="count-styles">0</span>
+          </button>
+          <button class="nav-item" data-tab="templates" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            <span>Mẫu Kịch Bản</span>
+            <span class="nav-count" id="count-templates">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Recent Creations Quick Index in Rail -->
+      <div class="nav-group rail-recent-group">
+        <div class="nav-group-head">
+          <span class="nav-group-label">Tác phẩm gần đây</span>
+          <button class="rail-link-btn" type="button" data-jump="videos">Tất cả</button>
+        </div>
+        <div class="rail-recent-list" id="studio-recent-videos"></div>
+      </div>
+
+      <!-- Bottom Engine, Studio Skin Switcher & Utility Controls -->
+      <div class="sidebar-footer">
+        <div class="engine-box">
+          <div class="engine-head">
+            <span class="status-dot" id="ag-dot"></span>
+            <span class="engine-title" id="ag-status-title">Đang kết nối…</span>
+            <button class="icon-btn" id="btn-refresh-ag" type="button" title="Làm mới kết nối Antigravity" aria-label="Làm mới kết nối Antigravity">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+          </div>
+          <div class="engine-meta" id="ag-status-meta">Kiểm tra Antigravity…</div>
+          <button class="agent-bridge-pill" id="btn-agent-pill" type="button">
+            <span class="agent-bridge-dot" id="agent-bridge-dot"></span>
+            <span id="agent-bridge-label">Máy cục bộ · 127.0.0.1:4400</span>
+          </button>
+          <div class="engine-selects">
+            <select id="studio-engine" aria-label="Phương thức kết nối Antigravity"></select>
+            <select id="studio-model" aria-label="Model Antigravity"></select>
+          </div>
+        </div>
+
+        <!-- 4 Switchable Studio UI Skins -->
+        <div class="skin-box">
+          <div class="skin-box-label">Giao diện xưởng</div>
+          <div class="skin-switcher" id="studio-skin-switcher" role="radiogroup" aria-label="Chọn phong cách giao diện xưởng">
+            <button type="button" class="skin-opt active" data-skin="darkroom" aria-checked="true" title="Phòng Tối Tráng Phim (Obsidian Darkroom)">Phòng tối</button>
+            <button type="button" class="skin-opt" data-skin="atelier" aria-checked="false" title="Xưởng Giấy & Mẫu Màu (Daylight Atelier)">Giấy sáng</button>
+            <button type="button" class="skin-opt" data-skin="graphite" aria-checked="false" title="Xưởng Đồ Họa Graphite (Tiled Workbench)">Graphite</button>
+            <button type="button" class="skin-opt" data-skin="saville" aria-checked="false" title="Xưởng Lưu Trữ Matte & Mã Màu (Saville Edition)">Saville</button>
+          </div>
+        </div>
+
+        <div class="footer-row">
+          <button class="jobs-trigger" id="btn-open-jobs" type="button">
+            <span class="jobs-trigger-left">
+              <span class="pulse-dot" id="jobs-pulse"></span>
+              <span>Tiến trình</span>
+            </span>
+            <span class="nav-count" id="count-jobs">0</span>
+          </button>
+          <button class="theme-toggle" id="btn-open-media-settings" type="button" title="Cài đặt AI Image, ComfyUI & Stock API" aria-label="Cài đặt Media và API">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN WORKSPACE STAGE ==================== -->
+    <main class="main-stage">
+      <!-- ==================== TAB 1: MULTI-MEDIUM CREATIVE WORKBENCH ==================== -->
+      <section class="tab-view active" id="view-studio">
+        <div class="workbench">
+          <!-- CENTER: STAGE TOPBAR + ILLUMINATED CANVAS + BOTTOM COMMAND DOCK -->
+          <div class="workbench-center">
+            <header class="workbench-bar">
+              <div class="workbench-bar-left">
+                <h1 class="workbench-h1" id="workbench-heading">Sân khấu dựng</h1>
+                <div class="medium-switcher" role="tablist" aria-label="Chọn xưởng phương tiện">
+                  <button type="button" class="medium-tab active" data-medium="video" role="tab" aria-selected="true">Video</button>
+                  <button type="button" class="medium-tab" data-medium="image" role="tab" aria-selected="false">Ảnh AI</button>
+                  <button type="button" class="medium-tab" data-medium="slide" role="tab" aria-selected="false">Slide</button>
+                </div>
+              </div>
+              <div class="workbench-bar-right">
+                <span class="stage-status-tag" id="stage-mode-label">9:16 · 60s · 30 FPS</span>
+                <div class="segmented" role="tablist" aria-label="Chế độ xem sân khấu">
+                  <button class="seg-btn active" data-stage="preview" type="button">Sân khấu</button>
+                  <button class="seg-btn" data-stage="activity" type="button">
+                    <span>Tiến trình</span>
+                    <span class="seg-dot hidden" id="stage-running-dot"></span>
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            <!-- STAGE PANE 1: LIVE CANVAS (SWITCHES BY MEDIUM: VIDEO / IMAGE / SLIDE) -->
+            <div class="stage-pane active" id="stage-pane-preview">
+              <!-- MEDIUM A: VIDEO ARTBOARD STAGE -->
+              <div class="medium-stage active" id="stage-medium-video">
+                <div class="canvas-desk">
+                  <div class="artboard-crop-wrap">
+                    <div class="frame-mockup aspect-9-16" id="live-frame-mockup" data-ui>
+                      <div class="mockup-progress-track" id="mockup-progress-bar">
+                        <div class="mockup-progress-fill" id="mockup-progress-fill"></div>
+                      </div>
+                      <div class="mockup-bg-layer" id="mockup-bg-layer"></div>
+                      <div class="mockup-safe-top">
+                        <span class="mockup-channel" id="mockup-channel">Lộc Chôm Chỉa</span>
+                        <span class="mockup-aspect-tag" id="mockup-aspect-tag">9:16</span>
+                      </div>
+                      <div class="mockup-center">
+                        <div class="mockup-badge" id="mockup-style-badge">Kể chuyện 2D</div>
+                        <div class="mockup-title" id="mockup-title">Nhập ý tưởng ở thanh lệnh bên dưới để dựng khung hình</div>
+                        <div class="mockup-art" id="mockup-art">
+                          <img src="/logo.svg" alt="" width="56" height="56" />
+                        </div>
+                      </div>
+                      <div class="mockup-subtitle-bar" id="mockup-subtitle">
+                        Phụ đề tiếng Việt rõ dấu, nằm gọn trong vùng an toàn 9:16.
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Proportional Scene Rhythm Strip -->
+                  <div class="scene-rhythm-bar" id="stage-scene-rhythm"></div>
+
+                  <!-- Quiet Spec Telemetry Line (Zero boxed KPI tiles) -->
+                  <div class="stage-specs" id="stage-specs"></div>
+                </div>
+              </div>
+
+              <!-- MEDIUM B: AI IMAGE STUDIO LIGHTBOX -->
+              <div class="medium-stage" id="stage-medium-image">
+                <div class="canvas-desk image-desk">
+                  <div class="image-lightbox-wrap" id="image-stage-viewer">
+                    <div class="artboard-placeholder aspect-1-1" id="image-empty-artboard">
+                      <div class="placeholder-tag" id="img-preview-ratio">1:1 · Điện ảnh</div>
+                      <div class="placeholder-title" id="img-preview-prompt">Nhập mô tả cảnh hoặc chủ thể bên dưới để sinh ảnh AI sắc nét trên ổ D</div>
+                      <div class="placeholder-sub">Tự chạy miễn phí qua HF Space FLUX / Z-Image / SD3.5, Pollinations hoặc ComfyUI cục bộ.</div>
+                    </div>
+                  </div>
+                  <div class="image-stage-actions hidden" id="image-stage-actions">
+                    <div class="image-stage-caption" id="image-stage-caption"></div>
+                    <div class="btn-row">
+                      <a class="btn-ghost btn-xs" id="btn-download-stage-img" href="#" download>Tải PNG HD</a>
+                      <a class="btn-ghost btn-xs hidden" id="btn-open-stage-poster-html" href="#" target="_blank" rel="noopener noreferrer">Mở HTML / In PDF ↗</a>
+                      <button class="btn-ghost btn-xs" id="btn-copy-stage-img-prompt" type="button">Sao chép Prompt</button>
+                      <button class="btn-ghost btn-xs" id="btn-reuse-stage-img" type="button">Tạo mới từ mẫu này</button>
+                      <button class="btn-danger btn-xs" id="btn-delete-stage-img" type="button">Xoá</button>
+                    </div>
+                  </div>
+                  <div class="media-filmstrip" id="image-stage-filmstrip"></div>
+                </div>
+              </div>
+
+              <!-- MEDIUM C: SLIDE PRESENTATION DECK STAGE -->
+              <div class="medium-stage" id="stage-medium-slide">
+                <div class="canvas-desk slide-desk">
+                  <div class="slide-stage-shell" id="slide-stage-shell">
+                    <div class="slide-draft-preview" id="slide-draft-preview">
+                      <div class="slide-draft-top">
+                        <span id="slide-draft-type">Bài giảng trực quan</span>
+                        <span id="slide-draft-meta">8 slide · 16:9</span>
+                      </div>
+                      <div class="slide-draft-body">
+                        <div class="slide-draft-style" id="slide-draft-style-name">Tạp chí Giấy Biên tập</div>
+                        <h2 id="slide-draft-title">Nhập chủ đề bài thuyết trình ở thanh lệnh bên dưới</h2>
+                        <p id="slide-draft-sub">Antigravity tự chia bố cục từng trang (bìa, luận điểm, số liệu, so sánh 2 cột, lộ trình, kết luận) và biên dịch thành bộ slide HTML trình chiếu toàn màn hình / xuất PDF.</p>
+                      </div>
+                      <div class="slide-draft-foot">
+                        <span>Lộc Chôm Chỉa Slide Studio</span>
+                        <span>01 / 08</span>
+                      </div>
+                    </div>
+                    <iframe class="slide-live-iframe hidden" id="slide-stage-iframe" title="Xem trước bộ slide thuyết trình" allow="local-network-access; private-network-access-loopback"></iframe>
+                  </div>
+
+                  <div class="slide-toolbar hidden" id="slide-stage-toolbar">
+                    <div class="slide-nav-controls">
+                      <button class="btn-ghost btn-xs" id="btn-slide-prev" type="button">← Trước</button>
+                      <span class="slide-counter" id="slide-stage-counter">01 / 01</span>
+                      <button class="btn-ghost btn-xs" id="btn-slide-next" type="button">Tiếp →</button>
+                    </div>
+                    <div class="btn-row">
+                      <a class="btn-ghost btn-xs" id="btn-slide-present" href="#" target="_blank" rel="noopener noreferrer">Trình chiếu ↗</a>
+                      <button class="btn-ghost btn-xs" id="btn-slide-print" type="button">In / PDF</button>
+                      <button class="btn-ghost btn-xs" id="btn-slide-new-draft" type="button">+ Bộ mới</button>
+                    </div>
+                  </div>
+
+                  <div class="slide-sorter-strip" id="slide-stage-sorter"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- STAGE PANE 2: LIVE EXECUTION MONITOR -->
+            <div class="stage-pane" id="stage-pane-activity">
+              <div class="activity-stage-wrap">
+                <div class="queue-strip hidden" id="live-queue-strip"></div>
+                <div class="activity-card">
+                  <div class="activity-head">
+                    <div>
+                      <div class="activity-title" id="live-job-title">Chưa có tiến trình nào</div>
+                      <div class="activity-meta" id="live-job-meta">Nhập lệnh bên dưới rồi bấm Tạo để chạy cùng Antigravity</div>
+                    </div>
+                    <div class="activity-actions">
+                      <span class="badge badge-neutral" id="live-job-status">Sẵn sàng</span>
+                      <button class="btn-danger btn-xs hidden" id="btn-cancel-live-job" type="button">Hủy</button>
+                    </div>
+                  </div>
+
+                  <!-- 5-Step Production Route -->
+                  <ol class="pipeline-steps" id="live-pipeline-steps">
+                    <li class="pstep" data-step="0"><span class="pstep-dot"></span><span>Lập kịch bản & vẽ minh họa</span></li>
+                    <li class="pstep" data-step="1"><span class="pstep-dot"></span><span>Kiểm tra TypeScript & QA tiếng Việt</span></li>
+                    <li class="pstep" data-step="2"><span class="pstep-dot"></span><span>Tạo giọng đọc VieNeu-TTS</span></li>
+                    <li class="pstep" data-step="3"><span class="pstep-dot"></span><span>Xuất ảnh lưới kiểm thử</span></li>
+                    <li class="pstep" data-step="4"><span class="pstep-dot"></span><span>Render MP4 & chuẩn hoá −14 LUFS</span></li>
+                  </ol>
+
+                  <div class="live-action-ticker hidden" id="live-action-ticker">
+                    <span class="live-ticker-text" id="live-ticker-text"></span>
+                    <button class="text-btn" id="btn-inspect-live-job" type="button">Xem từng bước</button>
+                  </div>
+
+                  <div class="activity-result hidden" id="live-job-footer">
+                    <button class="btn-create btn-full" id="btn-open-created-video" type="button">Mở tác phẩm vừa tạo</button>
+                  </div>
+
+                  <details class="raw-log-details" open>
+                    <summary>Nhật ký thực thi trực tiếp</summary>
+                    <pre class="console-log" id="live-job-log">Sẵn sàng nhận lệnh từ xưởng. Mọi tệp trung gian, giọng đọc, ảnh, slide và MP4 đều lưu trên ổ D.</pre>
+                  </details>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==================== GROUNDED BOTTOM COMMAND DOCK ==================== -->
+            <div class="command-dock-wrap">
+              <!-- DOCK A: VIDEO COMPOSER -->
+              <div class="composer-box" id="dock-video">
+                <div class="composer-top">
+                  <span class="composer-top-label">Kịch bản</span>
+                  <div class="chip-strip" id="studio-tpl-chips"></div>
+                  <select id="studio-content-tpl" class="sr-only" aria-hidden="true"></select>
+                </div>
+
+                <textarea
+                  id="studio-topic"
+                  class="composer-input"
+                  rows="2"
+                  spellcheck="false"
+                  placeholder="Mô tả chủ đề video cần dựng… (VD: Giải thích vì sao cà phê phin Việt Nam đậm đặc hơn Espresso, hoặc dán nội dung bài viết / đường dẫn PDF)"
+                ></textarea>
+                <div class="composer-hint" id="studio-tpl-hint"></div>
+
+                <div class="composer-bar">
+                  <div class="pill-controls">
+                    <label class="pill-select" title="Tỷ lệ khung hình">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="18" rx="2"/></svg>
+                      <select id="studio-aspect" aria-label="Tỷ lệ khung hình"></select>
+                    </label>
+
+                    <div class="pill-combo" title="Chọn hoặc tự nhập thời lượng (10 giây → 15 phút)">
+                      <button class="pill-trigger" id="btn-duration-picker" type="button" aria-haspopup="dialog" aria-expanded="false">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+                        <span id="studio-duration-label">60 giây</span>
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                      </button>
+                      <input type="hidden" id="studio-duration" value="60" />
+                    </div>
+
+                    <div class="pill-combo" title="Chọn & nghe thử giọng VieNeu-TTS">
+                      <button class="pill-trigger" id="btn-voice-picker" type="button" aria-haspopup="listbox" aria-expanded="false">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                        <span id="studio-voice-label">Hải Đăng</span>
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                      </button>
+                      <button class="pill-play-btn" id="btn-play-current-voice" type="button" title="Nghe thử giọng đang chọn" aria-label="Nghe thử giọng đang chọn">
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                      </button>
+                      <select id="studio-voice" class="sr-only" aria-hidden="true"></select>
+                    </div>
+
+                    <div class="pill-combo" title="Chọn & nghe thử nhạc nền DSP">
+                      <label class="pill-select-inner">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                        <select id="studio-bgm" aria-label="Nhạc nền"></select>
+                      </label>
+                      <button class="pill-play-btn" id="btn-play-current-bgm" type="button" title="Nghe thử nhạc nền đang chọn" aria-label="Nghe thử nhạc nền đang chọn">
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                      </button>
+                    </div>
+
+                    <button class="pill-toggle" id="btn-toggle-advanced" type="button" aria-expanded="false">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                      <span>Nâng cao</span>
+                    </button>
+                  </div>
+
+                  <button class="btn-create" id="btn-run-create-video" type="button">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                    <span>Tạo Video</span>
+                  </button>
+                </div>
+
+                <!-- Collapsible Advanced Video Drawer -->
+                <div class="advanced-drawer hidden" id="studio-advanced-drawer">
+                  <div class="adv-grid">
+                    <label class="field-compact">
+                      <span>Đối tượng người xem</span>
+                      <input id="studio-audience" type="text" placeholder="Người xem TikTok / Shorts thích kiến thức nhanh" />
+                    </label>
+                    <label class="field-compact">
+                      <span>Slug dự án (tự đặt nếu để trống)</span>
+                      <input id="studio-slug" type="text" placeholder="vd: ca-phe-phin-vs-espresso" />
+                    </label>
+                  </div>
+                  <label class="field-compact">
+                    <span>Yêu cầu bổ sung cho Antigravity</span>
+                    <input id="studio-notes" type="text" placeholder="VD: Nhấn mạnh 3 con số thực tế, kết thúc bằng bình chọn A/B" />
+                  </label>
+                  <div class="adv-grid">
+                    <label class="field-compact">
+                      <span>Tên kênh hiển thị</span>
+                      <input id="studio-channel-name" type="text" placeholder="Lộc Chôm Chỉa" value="Lộc Chôm Chỉa" />
+                    </label>
+                    <label class="field-compact">
+                      <span>Tốc độ khung hình (FPS)</span>
+                      <select id="studio-fps">
+                        <option value="30" selected>30 FPS (chuẩn, render nhanh)</option>
+                        <option value="60">60 FPS (chuyển động siêu mượt)</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="adv-prompt-section">
+                    <div class="adv-prompt-head">
+                      <span>Prompt gửi Antigravity (xem hoặc sửa trực tiếp)</span>
+                      <div class="btn-row">
+                        <button class="btn-ghost btn-xs" id="btn-compile-prompt" type="button">Biên soạn Prompt</button>
+                        <button class="btn-ghost btn-xs" id="btn-copy-prompt" type="button">Sao chép</button>
+                      </div>
+                    </div>
+                    <textarea id="studio-compiled-prompt" class="mono-input" rows="5" placeholder="Bấm 'Biên soạn Prompt' để xem trước lệnh đầy đủ sẽ gửi tới Antigravity…"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- DOCK B: IMAGE & POSTER COMPOSER -->
+              <div class="composer-box hidden" id="dock-image">
+                <textarea
+                  id="img-prompt"
+                  class="composer-input"
+                  rows="3"
+                  spellcheck="false"
+                  placeholder="Dán nội dung thông báo + link logo Wikipedia / link Zalo để thiết kế Poster chuẩn tiếng Việt có mã QR, hoặc mô tả cảnh để vẽ Tranh AI…"
+                ></textarea>
+                <div class="composer-bar">
+                  <div class="pill-controls">
+                    <label class="pill-select" title="Tỷ lệ khung hình ảnh / poster">
+                      <select id="img-aspect" aria-label="Tỷ lệ ảnh">
+                        <option value="4:5" selected>4:5 Poster dọc</option>
+                        <option value="1:1">1:1 Vuông</option>
+                        <option value="16:9">16:9 Banner ngang</option>
+                        <option value="9:16">9:16 Story / Reel</option>
+                        <option value="A4">A4 Thông báo</option>
+                      </select>
+                    </label>
+                    <label class="pill-select" id="img-count-wrap" title="Số lượng biến thể (chế độ Tranh AI)">
+                      <select id="img-count" aria-label="Số lượng ảnh">
+                        <option value="1" selected>1 ảnh</option>
+                        <option value="2">2 biến thể</option>
+                        <option value="4">4 biến thể</option>
+                      </select>
+                    </label>
+                    <span class="dock-quiet-meta" id="img-dock-style-meta">Tự động nhận diện Poster · Logo · QR</span>
+                  </div>
+                  <button class="btn-create" id="btn-run-create-image" type="button">
+                    <span>Thiết kế / Sinh Ảnh</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- DOCK C: SLIDE DECK COMPOSER -->
+              <div class="composer-box hidden" id="dock-slide">
+                <textarea
+                  id="slide-topic"
+                  class="composer-input"
+                  rows="2"
+                  spellcheck="false"
+                  placeholder="Nhập chủ đề hoặc dán dàn ý bài thuyết trình… (VD: Kiến trúc AI Agent trong doanh nghiệp 2026 — bài toán thực tế, chi phí vận hành và lộ trình triển khai 90 ngày)"
+                ></textarea>
+                <div class="composer-bar">
+                  <div class="pill-controls">
+                    <label class="pill-select" title="Số lượng trang slide">
+                      <select id="slide-count" aria-label="Số trang slide">
+                        <option value="6">6 slide</option>
+                        <option value="8" selected>8 slide</option>
+                        <option value="10">10 slide</option>
+                        <option value="12">12 slide</option>
+                      </select>
+                    </label>
+                    <label class="pill-select" title="Tỷ lệ trình chiếu">
+                      <select id="slide-aspect" aria-label="Tỷ lệ slide">
+                        <option value="16:9" selected>16:9 Màn hình rộng</option>
+                        <option value="4:3">4:3 Cổ điển</option>
+                      </select>
+                    </label>
+                    <span class="dock-quiet-meta" id="slide-dock-meta">Bài giảng trực quan · Xuất HTML & PDF</span>
+                  </div>
+                  <button class="btn-create" id="btn-run-create-slide" type="button">
+                    <span>Tạo Bộ Slide</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: HAIRLINE PROPERTIES INSPECTOR (CHANGES BY MEDIUM) -->
+          <aside class="workbench-inspector">
+            <!-- INSPECTOR A: VIDEO PROPERTIES -->
+            <div class="insp-medium active" id="insp-medium-video">
+              <div class="insp-header">
+                <span>Thuộc tính Video</span>
+                <button class="text-btn" id="btn-top-media-settings" type="button">Nguồn Ảnh / API</button>
+              </div>
+
+              <div class="insp-scroll">
+                <div class="insp-section">
+                  <div class="insp-sec-head">
+                    <span>Chế độ dựng</span>
+                    <span class="insp-sec-note" id="studio-mode-short-note">Miễn phí 0đ</span>
+                  </div>
+                  <div class="mode-strip" id="studio-mode-strip" role="tablist" aria-label="Chọn chế độ dựng video">
+                    <button type="button" class="mode-pill active" data-vmode="2d-svg"><span class="mode-pill-tag">2D</span><span>Hoạt hình 2D</span></button>
+                    <button type="button" class="mode-pill" data-vmode="ai-storybook"><span class="mode-pill-tag">AI</span><span>Tranh AI</span></button>
+                    <button type="button" class="mode-pill" data-vmode="3d-motion"><span class="mode-pill-tag">3D</span><span>Đồ họa 3D</span></button>
+                    <button type="button" class="mode-pill" data-vmode="broll-footage"><span class="mode-pill-tag">CLIP</span><span>B-Roll / MH</span></button>
+                    <button type="button" class="mode-pill" data-vmode="25d-lottie"><span class="mode-pill-tag">2.5D</span><span>CSS & Lottie</span></button>
+                  </div>
+                  <p class="insp-mode-desc" id="studio-mode-desc">Hoạt hình 2D phẳng bằng React + SVG nét đậm ấm áp, dễ sửa từng câu chữ.</p>
+
+                  <!-- Contextual Mode Options -->
+                  <div class="mode-options-bar hidden" id="studio-mode-options">
+                    <div class="mode-opt-group hidden" id="mode-opt-storybook">
+                      <label class="field-compact">
+                        <span>Phong cách tranh AI</span>
+                        <select id="studio-art-style">
+                          <option value="cinematic" selected>Điện ảnh (Cinematic)</option>
+                          <option value="anime">Anime Ghibli / Shinkai</option>
+                          <option value="pixar-3d">Hoạt hình 3D Pixar</option>
+                          <option value="watercolor">Tranh màu nước cổ tích</option>
+                          <option value="noir">Film Noir bí ẩn</option>
+                          <option value="cyberpunk">Cyberpunk tương lai</option>
+                          <option value="photorealistic">Ảnh chụp chân thực</option>
+                          <option value="oil-painting">Tranh sơn dầu cổ điển</option>
+                        </select>
+                      </label>
+                      <label class="field-compact">
+                        <span>Bố cục tranh</span>
+                        <select id="studio-media-layout-story">
+                          <option value="fullscreen" selected>Toàn màn hình + Ken Burns</option>
+                          <option value="framed">Khung thẻ điện ảnh nổi</option>
+                          <option value="split-top">Nửa trên tranh, nửa dưới chữ</option>
+                        </select>
+                      </label>
+                      <button class="btn-ghost btn-xs btn-full" id="btn-mode-attach-story" type="button">+ Đính kèm ảnh từ máy</button>
+                    </div>
+
+                    <div class="mode-opt-group hidden" id="mode-opt-3d">
+                      <label class="field-compact">
+                        <span>Sân khấu 3D ưu tiên (Three.js)</span>
+                        <select id="studio-3d-preset">
+                          <option value="" selected>Tự phối linh hoạt 10 sân khấu 3D</option>
+                          <option value="bar-chart-3d">Biểu đồ cột tăng trưởng 3D</option>
+                          <option value="globe-network-3d">Địa cầu mạng toàn cầu 3D</option>
+                          <option value="cube-matrix-3d">Ma trận khối Neural 3D</option>
+                          <option value="solar-orbit-3d">Hệ quỹ đạo hạt nhân 3D</option>
+                          <option value="floating-cards-3d">Vòng quay thẻ dữ liệu 3D</option>
+                          <option value="isometric-blocks-3d">Kiến trúc tầng Isometric 3D</option>
+                          <option value="dna-helix-3d">Chuỗi xoắn kép DNA 3D</option>
+                          <option value="product-showcase-3d">Điêu khắc sản phẩm 3D</option>
+                          <option value="timeline-3d">Lộ trình cột mốc 3D</option>
+                          <option value="radar-pulse-3d">Radar quét công nghệ 3D</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div class="mode-opt-group hidden" id="mode-opt-broll">
+                      <label class="field-compact">
+                        <span>Khung hiển thị clip</span>
+                        <select id="studio-media-layout-broll">
+                          <option value="fullscreen" selected>Toàn màn hình (Faceless / B-Roll)</option>
+                          <option value="phone-frame">Khung điện thoại</option>
+                          <option value="browser-frame">Khung trình duyệt Web/App</option>
+                          <option value="framed">Khung thẻ nổi</option>
+                        </select>
+                      </label>
+                      <button class="btn-ghost btn-xs btn-full" id="btn-attach-media" type="button">+ Tải clip / ảnh từ máy</button>
+                    </div>
+
+                    <div class="mode-opt-group hidden" id="mode-opt-25d">
+                      <label class="field-compact">
+                        <span>Hiệu ứng 2.5D chủ đạo</span>
+                        <select id="studio-25d-variant">
+                          <option value="" selected>Tự phối 4 hiệu ứng</option>
+                          <option value="flip-cards">Thẻ lật 3D 180°</option>
+                          <option value="tilt-deck">Bộ thẻ nghiêng Isometric</option>
+                          <option value="parallax-layers">Parallax đa lớp chiều sâu</option>
+                          <option value="kinetic-3d">Chữ nổi Kinetic 3D</option>
+                        </select>
+                      </label>
+                      <button class="btn-ghost btn-xs btn-full" id="btn-attach-lottie" type="button">+ Đính kèm Lottie .json</button>
+                    </div>
+
+                    <input id="studio-attach-file-input" type="file" multiple accept=".mp4,.webm,.mov,.m4v,.png,.jpg,.jpeg,.webp,.json" class="sr-only" />
+                    <div class="attached-media-strip hidden" id="studio-attached-media-list"></div>
+                  </div>
+                </div>
+
+                <!-- Compact Tactile Style Swatch Picker (No 11-card wall!) -->
+                <div class="insp-section">
+                  <div class="insp-sec-head">
+                    <span>Phong cách hình ảnh</span>
+                    <button class="text-btn" type="button" data-jump="styles">Quản lý mẫu</button>
+                  </div>
+                  <button type="button" class="active-swatch-trigger" id="btn-toggle-style-drawer" aria-expanded="false">
+                    <div class="swatch-bars" id="active-style-bars"></div>
+                    <div class="swatch-trigger-info">
+                      <div class="swatch-trigger-name" id="active-style-name">Kể chuyện 2D Ấm áp</div>
+                      <div class="swatch-trigger-meta" id="active-style-meta">warm-folk · Hải Đăng · lofi-warm</div>
+                    </div>
+                    <svg class="swatch-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                  <div class="swatch-picker-drawer" id="studio-style-picker"></div>
+                </div>
+
+                <!-- Display & Audio Toggles -->
+                <div class="insp-section">
+                  <div class="insp-sec-head">
+                    <span>Hiển thị & Âm thanh</span>
+                  </div>
+                  <div class="insp-toggle-list">
+                    <label class="check-row">
+                      <span>Phụ đề tiếng Việt</span>
+                      <input type="checkbox" id="studio-show-subtitles" checked />
+                    </label>
+                    <label class="check-row">
+                      <span>Thanh tiến trình trên cùng</span>
+                      <input type="checkbox" id="studio-show-progress" />
+                    </label>
+                    <label class="check-row">
+                      <span>Nhãn tên kênh</span>
+                      <input type="checkbox" id="studio-show-channel" />
+                    </label>
+                    <label class="check-row">
+                      <span>Tiếng động chuyển cảnh (SFX)</span>
+                      <input type="checkbox" id="studio-sfx" checked />
+                    </label>
+                    <label class="check-row">
+                      <span>Chuẩn hoá âm lượng −14 LUFS</span>
+                      <input type="checkbox" id="studio-loudnorm" checked />
+                    </label>
+                    <label class="check-row">
+                      <span>Ép giọng Offline ONNX</span>
+                      <input type="checkbox" id="studio-offline" />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- INSPECTOR B: IMAGE & POSTER STUDIO PROPERTIES -->
+            <div class="insp-medium" id="insp-medium-image">
+              <div class="insp-header">
+                <span>Ảnh & Poster</span>
+                <button class="text-btn" id="btn-img-open-api" type="button">Cài đặt nguồn</button>
+              </div>
+              <div class="insp-scroll">
+                <div class="insp-section">
+                  <div class="insp-sec-head">
+                    <span>Chế độ thiết kế</span>
+                    <span class="insp-sec-note" id="img-mode-detected-badge">Tự động</span>
+                  </div>
+                  <div class="creation-mode-row" id="img-creation-mode-strip" role="tablist" aria-label="Chọn chế độ tạo ảnh">
+                    <button type="button" class="art-chip active" data-img-mode="auto">Tự động</button>
+                    <button type="button" class="art-chip" data-img-mode="poster">Poster</button>
+                    <button type="button" class="art-chip" data-img-mode="ai-art">Tranh AI</button>
+                  </div>
+                  <p class="insp-mode-desc" id="img-creation-mode-desc">
+                    Tự động dùng Antigravity thiết kế Poster 2× Retina (chữ tiếng Việt sắc nét, logo thật, mã QR quét được) khi có thông báo/logo/link; hoặc vẽ Tranh AI khi mô tả cảnh.
+                  </p>
+                </div>
+
+                <!-- Poster Editorial Style + Logo Upload -->
+                <div class="insp-section" id="img-poster-style-sec">
+                  <div class="insp-sec-head"><span>Phong cách Poster</span></div>
+                  <div class="art-style-grid" id="img-poster-style-grid">
+                    <button type="button" class="art-chip active" data-poster-style="auto">Tự chọn</button>
+                    <button type="button" class="art-chip" data-poster-style="institutional">Học thuật</button>
+                    <button type="button" class="art-chip" data-poster-style="modern-event">Sự kiện</button>
+                    <button type="button" class="art-chip" data-poster-style="editorial-magazine">Editorial</button>
+                    <button type="button" class="art-chip" data-poster-style="tech-dark">Tech Dark</button>
+                    <button type="button" class="art-chip" data-poster-style="promo-bold">Quảng cáo</button>
+                  </div>
+                  <div class="insp-sec-head" style="margin-top:4px;">
+                    <span>Logo / Ảnh đính kèm</span>
+                    <span class="insp-sec-note">Link Wiki OK</span>
+                  </div>
+                  <input id="poster-asset-upload-input" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.svg" class="sr-only" />
+                  <button class="btn-ghost btn-xs btn-full" id="btn-upload-poster-asset" type="button">+ Tải Logo / Ảnh từ máy</button>
+                  <div class="attached-media-strip hidden" id="poster-attached-assets-list"></div>
+                </div>
+
+                <!-- AI Art Style (for diffusion mode) -->
+                <div class="insp-section" id="img-art-style-sec">
+                  <div class="insp-sec-head"><span>Phong cách Tranh AI</span></div>
+                  <div class="art-style-grid" id="img-art-style-grid">
+                    <button type="button" class="art-chip active" data-img-style="cinematic">Điện ảnh</button>
+                    <button type="button" class="art-chip" data-img-style="anime">Anime Ghibli</button>
+                    <button type="button" class="art-chip" data-img-style="photorealistic">Ảnh chân thực</button>
+                    <button type="button" class="art-chip" data-img-style="pixar-3d">3D Pixar</button>
+                    <button type="button" class="art-chip" data-img-style="watercolor">Màu nước</button>
+                    <button type="button" class="art-chip" data-img-style="oil-painting">Sơn dầu</button>
+                    <button type="button" class="art-chip" data-img-style="noir">Film Noir</button>
+                    <button type="button" class="art-chip" data-img-style="cyberpunk">Cyberpunk</button>
+                  </div>
+                  <label class="field-compact" style="margin-top:4px;">
+                    <span>Nguồn vẽ Tranh AI</span>
+                    <select id="img-provider">
+                      <option value="auto" selected>Tự động 0đ (FLUX / Z-Image / Pollinations)</option>
+                      <option value="hf-space">HF Space Miễn phí (FLUX / SD3.5)</option>
+                      <option value="pollinations">Pollinations AI (Miễn phí)</option>
+                      <option value="comfyui">ComfyUI Cục bộ</option>
+                      <option value="gemini">Google Gemini Imagen</option>
+                      <option value="openai">OpenAI gpt-image-1</option>
+                      <option value="hf">Hugging Face Router</option>
+                      <option value="procedural">Nghệ thuật Offline (Pillow)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="insp-section">
+                  <label class="field-compact">
+                    <span>Lưu ý bố cục / Loại trừ (tuỳ chọn)</span>
+                    <input id="img-negative" type="text" placeholder="VD: giữ nền sáng, phóng to ngày khai giảng, không chữ thừa…" />
+                  </label>
+                </div>
+
+                <!-- Revise active HTML Poster via Antigravity -->
+                <div class="insp-section hidden" id="img-poster-revise-sec">
+                  <div class="insp-sec-head"><span>Sửa Poster bằng lời (Antigravity)</span></div>
+                  <div class="inline-prompt-row">
+                    <input id="img-poster-revise-input" type="text" placeholder="VD: Đổi nền xanh navy đậm hơn, phóng to học phí & QR…" />
+                    <button class="btn-create btn-xs" id="btn-revise-poster" type="button">Sửa</button>
+                  </div>
+                </div>
+
+                <div class="insp-section hidden" id="img-active-specs-box">
+                  <div class="insp-sec-head"><span>Thông số tác phẩm đang soi</span></div>
+                  <div class="kv-list" id="img-active-specs"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- INSPECTOR C: SLIDE STUDIO PROPERTIES -->
+            <div class="insp-medium" id="insp-medium-slide">
+              <div class="insp-header">
+                <span>Thuộc tính Slide</span>
+                <span class="insp-sec-note" id="slide-insp-status">Mới</span>
+              </div>
+              <div class="insp-scroll">
+                <div class="insp-section">
+                  <label class="field-compact">
+                    <span>Loại bài thuyết trình</span>
+                    <select id="slide-deck-type">
+                      <option value="Bài giảng trực quan" selected>Bài giảng trực quan</option>
+                      <option value="Pitch Deck khởi nghiệp">Pitch Deck khởi nghiệp</option>
+                      <option value="Báo cáo kỹ thuật & Số liệu">Báo cáo kỹ thuật & Số liệu</option>
+                      <option value="Tóm tắt sách & Paper AI">Tóm tắt sách & Paper AI</option>
+                      <option value="Đề xuất sản phẩm / Workshop">Đề xuất sản phẩm / Workshop</option>
+                    </select>
+                  </label>
+                  <label class="field-compact">
+                    <span>Bảng màu & Phong cách xưởng</span>
+                    <select id="slide-style-select"></select>
+                  </label>
+                  <label class="field-compact">
+                    <span>Đối tượng người nghe</span>
+                    <input id="slide-audience" type="text" placeholder="VD: Sinh viên đại học, đội ngũ kỹ thuật, nhà đầu tư…" />
+                  </label>
+                  <label class="field-compact">
+                    <span>Ghi chú cấu trúc (tuỳ chọn)</span>
+                    <input id="slide-notes" type="text" placeholder="VD: Có slide so sánh chi phí và lộ trình 3 giai đoạn" />
+                  </label>
+                </div>
+
+                <!-- Active Slide Deck Controls (Visible when viewing an existing deck) -->
+                <div class="insp-section hidden" id="slide-active-tools">
+                  <div class="insp-sec-head"><span>Ghi chú thuyết trình (Speaker Notes)</span></div>
+                  <div class="speaker-note-box" id="slide-speaker-note">Chưa có ghi chú cho trang này.</div>
+
+                  <div class="insp-sec-head" style="margin-top:6px;"><span>Sửa bộ slide bằng Antigravity</span></div>
+                  <div class="inline-prompt-row">
+                    <input id="slide-revise-input" type="text" placeholder="VD: Đổi sang nền tối, thêm 1 slide số liệu…" />
+                    <button class="btn-create btn-xs" id="btn-revise-slide" type="button">Sửa</button>
+                  </div>
+
+                  <details class="raw-json-details">
+                    <summary>Chỉnh trực tiếp deck.json</summary>
+                    <textarea id="slide-json-editor" class="mono-input" rows="8"></textarea>
+                    <div class="btn-row" style="margin-top:6px;">
+                      <button class="btn-create btn-xs" id="btn-save-slide-json" type="button">Lưu & Biên dịch lại</button>
+                      <button class="btn-danger btn-xs" id="btn-delete-slide" type="button">Xoá bộ slide</button>
+                    </div>
+                  </details>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: THƯ VIỆN TỔNG HỢP (VIDEO · ẢNH · SLIDE) ==================== -->
+      <section class="tab-view" id="view-videos">
+        <div class="page-frame">
+          <header class="view-header">
+            <div>
+              <h1>Thư viện Tác phẩm</h1>
+              <p class="view-sub">Quản lý toàn bộ video MP4, ảnh AI và bộ slide thuyết trình đã lưu trên ổ D.</p>
+            </div>
+            <div class="header-actions">
+              <div class="segmented" role="tablist" aria-label="Lọc loại tác phẩm">
+                <button class="seg-btn active" data-lib-filter="all" type="button">Tất cả</button>
+                <button class="seg-btn" data-lib-filter="video" type="button">Video</button>
+                <button class="seg-btn" data-lib-filter="image" type="button">Ảnh AI</button>
+                <button class="seg-btn" data-lib-filter="slide" type="button">Slide</button>
+              </div>
+              <input type="search" id="video-search" class="search-input" placeholder="Tìm theo tên hoặc slug…" />
+              <button class="btn-ghost" id="btn-refresh-videos" type="button">Tải lại</button>
+            </div>
+          </header>
+
+          <div class="videos-layout" id="videos-layout">
+            <div class="video-grid" id="video-list"></div>
+
+            <!-- Video Detail Inspector -->
+            <div class="video-inspector hidden" id="video-inspector">
+              <div class="inspector-head">
+                <div>
+                  <h2 id="insp-title">Tiêu đề video</h2>
+                  <div class="inspector-meta" id="insp-meta"></div>
+                </div>
+                <button class="btn-ghost btn-xs" id="btn-close-inspector" type="button">Đóng</button>
+              </div>
+
+              <div class="segmented" role="tablist">
+                <button class="seg-btn active" data-vtab="player" type="button">Phát MP4</button>
+                <button class="seg-btn" data-vtab="sheet" type="button">Ảnh lưới QA</button>
+                <button class="seg-btn" data-vtab="media" type="button">Media cảnh</button>
+                <button class="seg-btn" data-vtab="storyboard" type="button">Storyboard</button>
+              </div>
+
+              <div class="vtab-pane active" id="vtab-player">
+                <div class="theater" id="insp-theater"></div>
+              </div>
+              <div class="vtab-pane" id="vtab-sheet">
+                <div class="sheet-viewer" id="insp-sheet"></div>
+              </div>
+              <div class="vtab-pane" id="vtab-media">
+                <div class="media-mgr-head">
+                  <button class="btn-create btn-xs" id="btn-gen-all-media" type="button">Tự sinh ảnh AI / Stock tất cả cảnh</button>
+                  <button class="btn-ghost btn-xs" id="btn-insp-open-api" type="button">Cài đặt API</button>
+                </div>
+                <input id="scene-media-upload-input" type="file" accept=".mp4,.webm,.mov,.m4v,.png,.jpg,.jpeg,.webp,.json" class="sr-only" />
+                <div class="stock-picker hidden" id="insp-stock-picker">
+                  <div class="stock-picker-head">
+                    <span id="stock-picker-label">Tìm Stock B-Roll cho cảnh</span>
+                    <button class="btn-ghost btn-xs" id="btn-close-stock-picker" type="button">Đóng</button>
+                  </div>
+                  <div class="inline-prompt-row">
+                    <input id="stock-search-input" type="text" placeholder="Từ khóa tiếng Anh (VD: coffee pouring, city night, coding laptop)…" />
+                    <select id="stock-search-kind" style="width:96px;flex:none;">
+                      <option value="video">Video</option>
+                      <option value="image">Ảnh</option>
+                    </select>
+                    <button class="btn-create btn-xs" id="btn-run-stock-search" type="button">Tìm</button>
+                  </div>
+                  <div class="stock-results-grid" id="stock-results-grid"></div>
+                </div>
+                <div class="scene-media-list" id="insp-scene-media-list"></div>
+              </div>
+              <div class="vtab-pane" id="vtab-storyboard">
+                <textarea id="insp-storyboard-editor" class="mono-input" rows="14"></textarea>
+                <div class="btn-row">
+                  <button class="btn-create btn-xs" id="btn-save-storyboard" type="button">Lưu Storyboard</button>
+                  <button class="btn-ghost btn-xs" id="btn-run-qa" type="button">Kiểm tra QA</button>
+                </div>
+                <pre class="console-log qa-compact hidden" id="insp-qa-output"></pre>
+              </div>
+
+              <!-- AI Revise Prompt -->
+              <div class="inspector-section">
+                <div class="inspector-section-title">Sửa video bằng lời với Antigravity</div>
+                <div class="inline-prompt-row">
+                  <input id="insp-revise-prompt" type="text" placeholder="VD: Đổi giọng Ngọc Huyền, rút ngắn cảnh 3 rồi render lại…" />
+                  <button class="btn-create btn-xs" id="btn-revise-video" type="button">Thực thi</button>
+                </div>
+              </div>
+
+              <!-- Display & Branding Settings -->
+              <div class="inspector-section">
+                <div class="inspector-section-title">Cấu hình hiển thị & Tên kênh</div>
+                <div class="adv-grid">
+                  <label class="field-compact">
+                    <span>Tên kênh</span>
+                    <input id="insp-channel-name" type="text" placeholder="Lộc Chôm Chỉa" />
+                  </label>
+                  <label class="field-compact">
+                    <span>Khung hình</span>
+                    <select id="insp-fps">
+                      <option value="30">30 FPS</option>
+                      <option value="60">60 FPS</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="adv-checks">
+                  <label class="check-item"><input type="checkbox" id="insp-show-progress" checked /><span>Thanh tiến trình</span></label>
+                  <label class="check-item"><input type="checkbox" id="insp-show-channel" checked /><span>Nhãn tên kênh</span></label>
+                  <label class="check-item"><input type="checkbox" id="insp-show-subtitles" checked /><span>Phụ đề</span></label>
+                </div>
+                <div class="btn-row">
+                  <button class="btn-ghost btn-xs" id="btn-save-display-settings" type="button">Chỉ lưu cấu hình</button>
+                  <button class="btn-create btn-xs" id="btn-save-rerender-display" type="button">Lưu & Render lại MP4</button>
+                </div>
+              </div>
+
+              <!-- Fast Audio Remix -->
+              <div class="inspector-section">
+                <div class="inspector-section-title">Remix âm thanh nhanh (~2 giây)</div>
+                <div class="chip-strip" id="insp-bgm-chips"></div>
+                <select id="insp-bgm" class="sr-only" aria-hidden="true"></select>
+                <div class="remix-controls-row">
+                  <label class="slider-field">
+                    <span>Âm lượng nhạc: <b id="insp-bgm-vol-val">0.14</b></span>
+                    <input id="insp-bgm-vol" type="range" min="0" max="0.4" step="0.02" value="0.14" />
+                  </label>
+                  <label class="check-item"><input type="checkbox" id="insp-sfx" checked /><span>SFX</span></label>
+                  <label class="check-item"><input type="checkbox" id="insp-loudnorm" checked /><span>−14 LUFS</span></label>
+                  <button class="btn-ghost btn-xs" id="btn-remix-audio" type="button">Áp dụng nhạc</button>
+                </div>
+              </div>
+
+              <!-- Local Pipeline Actions (Isolated Destructive Action) -->
+              <div class="inspector-section">
+                <div class="inspector-section-title">Thao tác cục bộ</div>
+                <div class="btn-row">
+                  <button class="btn-ghost btn-xs" data-vaction="tts" type="button">Tạo lại giọng TTS</button>
+                  <button class="btn-ghost btn-xs" data-vaction="stills" type="button">Xuất ảnh lưới</button>
+                  <button class="btn-ghost btn-xs" data-vaction="render" type="button">Render lại MP4</button>
+                </div>
+                <div class="danger-zone-row">
+                  <button class="btn-danger btn-xs" id="btn-delete-video" type="button">Xoá dự án</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: MẪU PHONG CÁCH ==================== -->
+      <section class="tab-view" id="view-styles">
+        <div class="page-frame">
+          <header class="view-header">
+            <div>
+              <h1>Mẫu Phong Cách</h1>
+              <p class="view-sub">Hệ thống màu sắc, kiểu chữ và nhịp dựng dùng chung cho cả Video lẫn Slide (<code>styles/*.md</code>).</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn-ghost" id="btn-new-style-manual" type="button">+ Viết thủ công</button>
+            </div>
+          </header>
+
+          <div class="style-creator-panel">
+            <div class="style-creator-top">
+              <div class="segmented" role="tablist" aria-label="Nguồn tạo mẫu phong cách">
+                <button class="seg-btn active" data-style-mode="prompt" type="button">Từ Prompt chữ</button>
+                <button class="seg-btn" data-style-mode="url" type="button">Từ Link TikTok / YT / FB</button>
+                <button class="seg-btn" data-style-mode="file" type="button">Tải File Video mẫu</button>
+              </div>
+              <span class="style-creator-hint" id="style-creator-hint">Mô tả phong cách bạn muốn, Antigravity sẽ tự viết chuẩn <code>styles/*.md</code></span>
+            </div>
+
+            <div class="style-mode-pane active" id="style-mode-prompt">
+              <div class="style-creator-row">
+                <input id="gen-style-prompt" class="creator-main-input" type="text" spellcheck="false" placeholder="Mô tả phong cách mới — VD: Bảng phấn lớp học màu xanh rêu, chữ viết tay rõ dấu, nhạc chill nhẹ…" />
+                <input id="gen-style-id" class="creator-id-input" type="text" placeholder="ID (tùy chọn)" />
+                <button class="btn-create" id="btn-gen-style" type="button">Tạo bằng Antigravity</button>
+              </div>
+            </div>
+
+            <div class="style-mode-pane" id="style-mode-url">
+              <div class="style-creator-row">
+                <input id="gen-style-url" class="creator-main-input" type="text" spellcheck="false" placeholder="Dán link video mẫu (TikTok, YouTube Shorts, YouTube, Facebook Reels…)" />
+                <input id="gen-style-url-id" class="creator-id-input" type="text" placeholder="ID mẫu (tùy chọn)" />
+                <button class="btn-create" id="btn-gen-style-url" type="button">Phân tích & Tạo mẫu</button>
+              </div>
+              <input id="gen-style-url-notes" class="creator-notes-input" type="text" spellcheck="false" placeholder="Ghi chú thêm (tùy chọn) — VD: Giữ bảng màu và kiểu chữ viền đậm, chuyển nhịp chậm hơn cho video kiến thức…" />
+            </div>
+
+            <div class="style-mode-pane" id="style-mode-file">
+              <div class="dropzone" id="style-video-dropzone" tabindex="0" role="button" aria-label="Kéo thả hoặc chọn file video mẫu">
+                <input id="style-video-file-input" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.webm,.mkv" class="sr-only" />
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <div class="dropzone-text">
+                  <strong id="dropzone-file-label">Kéo thả file video vào đây hoặc bấm để chọn (.mp4, .mov, .webm · tối đa 250 MB)</strong>
+                  <span id="dropzone-file-sub">Video sẽ được tách thành bảng 16 khung hình 4×4 trên ổ D để Antigravity học màu sắc, font chữ và bố cục.</span>
+                </div>
+              </div>
+              <div class="style-creator-row">
+                <input id="gen-style-file-notes" class="creator-main-input" type="text" spellcheck="false" placeholder="Ghi chú thêm (tùy chọn) — VD: Học bố cục chữ và nền tối, đổi giọng đọc sang Quang Sơn…" />
+                <input id="gen-style-file-id" class="creator-id-input" type="text" placeholder="ID mẫu (tùy chọn)" />
+                <button class="btn-create" id="btn-gen-style-file" type="button">Tải lên & Tạo mẫu</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="style-gallery" id="styles-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: MẪU KỊCH BẢN ==================== -->
+      <section class="tab-view" id="view-templates">
+        <div class="page-frame">
+          <header class="view-header">
+            <div>
+              <h1>Mẫu Kịch Bản & Dàn Ý</h1>
+              <p class="view-sub">Lưu khuôn dàn ý từng cảnh và prompt chuẩn (<code>content-templates/</code>) để sản xuất nhanh và đồng đều.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn-ghost" id="btn-new-tpl-manual" type="button">+ Viết thủ công</button>
+            </div>
+          </header>
+
+          <div class="prompt-creator-bar">
+            <input id="gen-tpl-prompt" class="creator-main-input" type="text" spellcheck="false" placeholder="Tạo mẫu kịch bản mới bằng Prompt — VD: Kể chuyện lịch sử 90 giây gồm 7 cảnh từ mở đầu bất ngờ đến bài học rút ra…" />
+            <input id="gen-tpl-id" class="creator-id-input" type="text" placeholder="ID (tùy chọn)" />
+            <button class="btn-create" id="btn-gen-tpl" type="button">Tạo bằng Antigravity</button>
+          </div>
+
+          <div class="template-gallery" id="templates-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODALS & DRAWERS ==================== -->
+  <div class="modal-backdrop hidden" id="style-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="style-modal-title">Chỉnh sửa Mẫu Phong Cách</h2>
+        <button class="btn-ghost btn-xs" id="btn-close-style-modal" type="button">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-compact">
+          <span>Style ID (tên file trong styles/)</span>
+          <input id="edit-style-id" type="text" placeholder="vd: bang-phan-hoc-duong" />
+        </label>
+        <label class="field-compact">
+          <span>Nội dung Markdown</span>
+          <textarea id="edit-style-content" class="mono-input" rows="17"></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-create" id="btn-save-style" type="button">Lưu mẫu phong cách</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="tpl-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="tpl-modal-title">Chỉnh sửa Mẫu Kịch Bản</h2>
+        <button class="btn-ghost btn-xs" id="btn-close-tpl-modal" type="button">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <div class="adv-grid">
+          <label class="field-compact">
+            <span>Template ID</span>
+            <input id="edit-tpl-id" type="text" placeholder="vd: review-sach-60s" />
+          </label>
+          <label class="field-compact">
+            <span>Tên mẫu</span>
+            <input id="edit-tpl-name" type="text" placeholder="VD: Tóm tắt sách 60 giây" />
+          </label>
+        </div>
+        <div class="adv-grid-3">
+          <label class="field-compact">
+            <span>Nhóm</span>
+            <input id="edit-tpl-category" type="text" value="explainer" />
+          </label>
+          <label class="field-compact">
+            <span>Thời lượng (s)</span>
+            <input id="edit-tpl-duration" type="number" value="60" />
+          </label>
+          <label class="field-compact">
+            <span>Phong cách gợi ý</span>
+            <select id="edit-tpl-style"></select>
+          </label>
+        </div>
+        <label class="field-compact">
+          <span>Mô tả ngắn</span>
+          <input id="edit-tpl-desc" type="text" />
+        </label>
+        <label class="field-compact">
+          <span>Dàn ý từng cảnh (mỗi dòng 1 cảnh)</span>
+          <textarea id="edit-tpl-blueprint" rows="5"></textarea>
+        </label>
+        <label class="field-compact">
+          <span>Khuôn Prompt (dùng {{topic}}, {{duration}}, {{audience}}, {{notes}})</span>
+          <textarea id="edit-tpl-prompt" rows="4" class="mono-input"></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-create" id="btn-save-tpl" type="button">Lưu mẫu kịch bản</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="jobs-drawer">
+    <div class="drawer-box">
+      <div class="modal-header">
+        <h2>Tiến trình thực thi</h2>
+        <button class="btn-ghost btn-xs" id="btn-close-jobs" type="button">Đóng</button>
+      </div>
+      <div class="jobs-split">
+        <div class="jobs-list" id="jobs-list"></div>
+        <div class="jobs-log-pane">
+          <div class="drawer-log-head">
+            <div class="drawer-log-info">
+              <div class="drawer-log-title-row">
+                <div class="activity-title" id="drawer-job-title">Chọn một tiến trình để xem chi tiết</div>
+                <span class="badge badge-neutral hidden" id="drawer-job-status"></span>
+              </div>
+              <div class="activity-meta" id="drawer-job-meta"></div>
+            </div>
+            <div class="drawer-head-controls">
+              <div class="segmented" role="tablist">
+                <button class="seg-btn active" data-dtab="trace" type="button">Chi tiết từng bước</button>
+                <button class="seg-btn" data-dtab="raw" type="button">Nhật ký gốc</button>
+              </div>
+              <button class="btn-danger btn-xs hidden" id="btn-cancel-drawer-job" type="button">Hủy tiến trình</button>
+            </div>
+          </div>
+          <div class="drawer-ref-preview hidden" id="drawer-job-preview">
+            <a class="drawer-ref-thumb" id="drawer-job-preview-link" href="#" target="_blank" rel="noopener noreferrer" title="Bấm để mở ảnh kích thước gốc"></a>
+            <div class="drawer-ref-info">
+              <div class="drawer-ref-title">Ảnh lưới xem trước (Contact Sheet)</div>
+              <div class="drawer-ref-sub">16 khung hình trích xuất phục vụ phân tích phong cách & kiểm thử QA.</div>
+              <div class="drawer-ref-actions">
+                <a class="btn-ghost btn-xs" id="drawer-job-preview-btn" href="#" target="_blank" rel="noopener noreferrer">Mở ảnh gốc ↗</a>
+              </div>
+            </div>
+          </div>
+          <div class="trace-feed" id="drawer-job-trace"></div>
+          <pre class="console-log hidden" id="drawer-job-log"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Local Agent Bridge & 1-Click Onboarding -->
+  <div class="modal-backdrop hidden" id="agent-connect-modal">
+    <div class="modal-box modal-box-agent">
+      <div class="modal-header">
+        <div>
+          <h2>Kết nối Máy tính (Local Agent)</h2>
+          <div class="modal-sub-caption">Giao diện chạy miễn phí trên Vercel · Xử lý AI, Remotion, TTS &amp; lưu tệp 100% trên máy bạn</div>
+        </div>
+        <button class="btn-ghost btn-xs" id="btn-close-agent-modal" type="button">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <div class="agent-status-banner" id="agent-conn-banner">
+          <span class="status-dot" id="agent-modal-dot"></span>
+          <div class="agent-status-copy">
+            <div id="agent-modal-status-text">Đang kiểm tra kết nối tới máy cục bộ…</div>
+            <div class="agent-poll-hint hidden" id="agent-poll-hint">Đang tự động lắng nghe Local Agent tại 127.0.0.1:4400…</div>
+          </div>
+        </div>
+
+        <div class="agent-modal-tabs" role="tablist" aria-label="Chế độ thiết lập Local Agent">
+          <button type="button" class="agent-tab-btn" data-agent-tab="install" role="tab" aria-selected="false">
+            Cài lần đầu (1 lệnh)
+          </button>
+          <button type="button" class="agent-tab-btn active" data-agent-tab="connect" role="tab" aria-selected="true">
+            Đã cài sẵn · Ghép nối
+          </button>
+        </div>
+
+        <!-- TAB 1: FIRST-TIME 1-COMMAND INSTALLER -->
+        <div class="agent-tab-pane hidden" id="agent-pane-install">
+          <div class="agent-guide-box">
+            <div class="agent-guide-title">Bước 1 · Công cụ cần có trên máy (chỉ cài 1 lần)</div>
+            <div class="prereq-chips">
+              <a class="prereq-chip" href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 20+ ↗</a>
+              <a class="prereq-chip" href="https://git-scm.com/downloads" target="_blank" rel="noopener noreferrer">Git ↗</a>
+              <span class="prereq-chip static">Chrome hoặc Edge</span>
+              <span class="prereq-chip static">Antigravity (agy) đã đăng nhập</span>
+            </div>
+            <div class="agent-guide-note">
+              Trên Windows có <code>winget</code>, lệnh cài bên dưới sẽ tự gợi ý cài luôn Git &amp; Node.js nếu máy bạn chưa có.
+            </div>
+          </div>
+
+          <div class="agent-guide-box">
+            <div class="agent-install-head">
+              <div class="agent-guide-title">Bước 2 · Copy &amp; dán 1 dòng lệnh cài tự động</div>
+              <div class="agent-os-switch" role="tablist" aria-label="Chọn hệ điều hành">
+                <button type="button" class="os-chip active" data-install-os="win">Windows</button>
+                <button type="button" class="os-chip" data-install-os="unix">macOS / Linux</button>
+              </div>
+            </div>
+            <div class="cmd-copy-row">
+              <code class="cmd-copy-code" id="agent-install-cmd">irm https://studio.locchomchia.io.vn/install.ps1 | iex</code>
+              <button class="btn-create btn-xs" id="btn-copy-install-cmd" type="button">Copy lệnh</button>
+            </div>
+            <ol class="agent-guide-steps" id="agent-install-steps">
+              <li>Nhấn <strong>Win + X</strong> → mở <strong>Terminal / PowerShell</strong> → dán lệnh trên và nhấn <strong>Enter</strong>.</li>
+              <li>Bộ cài tự tải mã nguồn vào ổ ngoài ổ <code>C:</code> (nếu có), cài thư viện và tạo biểu tượng <strong>Lộc Chôm Chỉa Studio</strong> ngoài Desktop.</li>
+              <li>Cài xong, Local Agent tự chạy và <strong>tự mở trình duyệt ghép nối sẵn — không cần copy Token thủ công!</strong></li>
+            </ol>
+            <div class="agent-guide-note">
+              Không muốn dùng dòng lệnh? Tải ZIP tại <a href="https://github.com/ThanhLoc1964/magpie-studio" target="_blank" rel="noopener noreferrer">GitHub ↗</a>, giải nén rồi nhấn đúp <code>start-agent.bat</code> (tự cài &amp; tự mở web).
+            </div>
+          </div>
+
+          <div class="agent-guide-box agent-after-box">
+            <div class="agent-guide-title">Bước 3 · Những lần dùng sau</div>
+            <div class="agent-guide-note" style="margin:0;">
+              Chỉ cần nhấn đúp biểu tượng <strong>Lộc Chôm Chỉa Studio</strong> ngoài Desktop (hoặc <code>start-agent.bat</code> / <code>start-agent.command</code>) — web sẽ tự mở và kết nối ngay.
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: ALREADY INSTALLED / MANUAL PAIR -->
+        <div class="agent-tab-pane" id="agent-pane-connect">
+          <div class="adv-grid">
+            <label class="field-compact">
+              <span>Địa chỉ Local Agent trên máy bạn</span>
+              <input id="agent-url-input" type="text" placeholder="http://127.0.0.1:4400" />
+            </label>
+            <label class="field-compact">
+              <span>Mã ghép nối (Agent Token)</span>
+              <input id="agent-token-input" type="text" spellcheck="false" placeholder="LCC-XXXX-XXXX-XXXX-XXXX" />
+            </label>
+          </div>
+
+          <div class="agent-guide-box">
+            <div class="agent-guide-title">Cách bật &amp; lấy Mã ghép nối trên máy bạn:</div>
+            <ol class="agent-guide-steps">
+              <li>Nhấn đúp biểu tượng <strong>Lộc Chôm Chỉa Studio</strong> ngoài Desktop hoặc file <code>start-agent.bat</code> (Windows) / <code>start-agent.command</code> (Mac).</li>
+              <li><strong>Cách nhanh nhất:</strong> File <code>start-agent.bat</code> sẽ tự mở tab web đã ghép nối sẵn 1 chạm — bạn không cần gõ tay!</li>
+              <li><strong>Nếu nhập thủ công:</strong> Copy dòng <code>Agent Token: LCC-XXXX-…</code> trong cửa sổ dòng lệnh rồi dán vào ô trên và bấm <strong>Kiểm tra &amp; Kết nối</strong>.</li>
+            </ol>
+          </div>
+
+          <div class="agent-share-box hidden" id="agent-connected-tools">
+            <div class="agent-guide-title">Quản lý Token &amp; Link ghép nối 1 chạm</div>
+            <div class="inline-prompt-row">
+              <input id="agent-current-token" type="text" readonly class="mono-input" />
+              <button class="btn-ghost btn-xs" id="btn-copy-agent-token" type="button">Copy Token</button>
+              <button class="btn-ghost btn-xs" id="btn-rotate-agent-token" type="button">Đổi mã</button>
+            </div>
+            <div class="inline-prompt-row">
+              <input id="agent-vercel-url-input" type="text" placeholder="Dán link Web Studio (VD: https://studio.locchomchia.io.vn)…" />
+              <button class="btn-ghost btn-xs" id="btn-copy-magic-link" type="button">Copy Link 1-Chạm</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost btn-xs" id="btn-reset-agent" type="button">Về mặc định (127.0.0.1:4400)</button>
+        <button class="btn-create" id="btn-connect-agent" type="button">Kiểm tra &amp; Kết nối</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Media & API Settings -->
+  <div class="modal-backdrop hidden" id="media-settings-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Cài đặt Nguồn Ảnh AI, ComfyUI & Stock B-Roll</h2>
+        <button class="btn-ghost btn-xs" id="btn-close-media-settings" type="button">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <p class="view-sub" style="margin:0;">Mặc định cả Xưởng Video và Xưởng Ảnh tự dùng nguồn miễn phí không cần API Key (HF Space FLUX.1-schnell / Z-Image / SD3.5, Pollinations, Wikimedia Video, Openverse, NASA). Các API Key bên dưới là tùy chọn nếu bạn muốn nối thêm tài khoản riêng.</p>
+        <div class="adv-grid">
+          <label class="field-compact">
+            <span>Nguồn tạo Ảnh AI mặc định</span>
+            <select id="media-image-provider">
+              <option value="auto">Tự động 0đ (Key riêng → HF Space FLUX/Z-Image → Pollinations)</option>
+              <option value="hf-space">HF Space Miễn phí (FLUX.1-schnell / Z-Image / SD3.5)</option>
+              <option value="pollinations">Pollinations AI (Miễn phí không key)</option>
+              <option value="comfyui">ComfyUI chạy cục bộ (GPU máy bạn)</option>
+              <option value="gemini">Google Gemini Imagen (cần Key)</option>
+              <option value="openai">OpenAI gpt-image-1 / DALL-E (cần Key)</option>
+              <option value="hf">Hugging Face Router FLUX.1 (cần Token)</option>
+              <option value="procedural">Ảnh nền nghệ thuật Offline (Pillow)</option>
+            </select>
+          </label>
+          <label class="field-compact">
+            <span>Nguồn Stock B-Roll mặc định</span>
+            <select id="media-stock-provider">
+              <option value="auto">Tự động 0đ (Pexels/Pixabay → Wikimedia / Openverse / NASA)</option>
+              <option value="wikimedia">Wikimedia Commons Video & Ảnh</option>
+              <option value="openverse">Openverse Ảnh HD thực tế</option>
+              <option value="pexels">Pexels (cần Key miễn phí)</option>
+              <option value="pixabay">Pixabay (cần Key miễn phí)</option>
+              <option value="none">Chỉ dùng clip tải từ máy</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field-compact">
+          <span>Địa chỉ ComfyUI Local (nếu chạy trên máy bạn)</span>
+          <input id="media-comfyui-url" type="text" placeholder="http://127.0.0.1:8188" />
+        </label>
+
+        <div class="api-key-grid">
+          <label class="field-compact">
+            <span class="key-label-row"><span>Gemini API Key (Imagen 3)</span><em class="key-badge" id="st-gemini">Chưa đặt</em></span>
+            <input id="key-gemini" type="password" autocomplete="off" placeholder="Để trống nếu giữ nguyên key cũ…" />
+          </label>
+          <label class="field-compact">
+            <span class="key-label-row"><span>OpenAI API Key (gpt-image-1)</span><em class="key-badge" id="st-openai">Chưa đặt</em></span>
+            <input id="key-openai" type="password" autocomplete="off" placeholder="sk-…" />
+          </label>
+          <label class="field-compact">
+            <span class="key-label-row"><span>Hugging Face Token (FLUX.1)</span><em class="key-badge" id="st-hf">Chưa đặt</em></span>
+            <input id="key-hf" type="password" autocomplete="off" placeholder="hf_…" />
+          </label>
+          <label class="field-compact">
+            <span class="key-label-row"><span>Pexels API Key (Stock Video/Ảnh)</span><em class="key-badge" id="st-pexels">Chưa đặt</em></span>
+            <input id="key-pexels" type="password" autocomplete="off" placeholder="Dán key từ pexels.com/api…" />
+          </label>
+          <label class="field-compact">
+            <span class="key-label-row"><span>Pixabay API Key (Stock Video/Ảnh)</span><em class="key-badge" id="st-pixabay">Chưa đặt</em></span>
+            <input id="key-pixabay" type="password" autocomplete="off" placeholder="Dán key từ pixabay.com/api/docs…" />
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-create" id="btn-save-media-settings" type="button">Lưu cài đặt Media & API</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Duration Picker Popover -->
+  <div class="duration-popover hidden" id="duration-popover" role="dialog" aria-label="Chọn hoặc nhập thời lượng video">
+    <div class="voice-popover-head">
+      <span>Thời lượng video</span>
+      <span class="voice-popover-hint">10 giây → 15 phút</span>
+    </div>
+    <div class="duration-popover-body">
+      <div class="dur-group">
+        <div class="dur-group-label">Ngắn · TikTok / Shorts / Reels</div>
+        <div class="dur-grid">
+          <button type="button" class="dur-chip" data-dur="15">15s</button>
+          <button type="button" class="dur-chip" data-dur="30">30s</button>
+          <button type="button" class="dur-chip" data-dur="45">45s</button>
+          <button type="button" class="dur-chip" data-dur="60">60s</button>
+          <button type="button" class="dur-chip" data-dur="90">90s</button>
+        </div>
+      </div>
+      <div class="dur-group">
+        <div class="dur-group-label">Trung bình · Giải thích chi tiết</div>
+        <div class="dur-grid">
+          <button type="button" class="dur-chip" data-dur="120">2 phút</button>
+          <button type="button" class="dur-chip" data-dur="180">3 phút</button>
+          <button type="button" class="dur-chip" data-dur="300">5 phút</button>
+        </div>
+      </div>
+      <div class="dur-group">
+        <div class="dur-group-label">Video dài · YouTube / Bài giảng</div>
+        <div class="dur-grid">
+          <button type="button" class="dur-chip" data-dur="420">7 phút</button>
+          <button type="button" class="dur-chip" data-dur="600">10 phút</button>
+          <button type="button" class="dur-chip" data-dur="720">12 phút</button>
+          <button type="button" class="dur-chip" data-dur="900">15 phút</button>
+        </div>
+      </div>
+      <div class="dur-custom-box">
+        <div class="dur-group-label">Hoặc tự nhập tùy ý (VD: 75, 1:30, 8:30, 10p)</div>
+        <div class="dur-custom-row">
+          <input id="custom-duration-input" type="text" spellcheck="false" placeholder="VD: 10:00 hoặc 480 hoặc 8p" />
+          <button class="btn-create btn-xs" id="btn-apply-custom-duration" type="button">Áp dụng</button>
+        </div>
+        <div class="dur-estimate" id="dur-estimate">~6–8 cảnh · ~150 từ lời đọc</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Voice Picker Popover -->
+  <div class="voice-popover hidden" id="voice-popover" role="listbox" aria-label="Chọn giọng đọc VieNeu-TTS">
+    <div class="voice-popover-head">
+      <span>Giọng đọc VieNeu-TTS</span>
+      <span class="voice-popover-hint">Bấm nghe thử từng giọng</span>
+    </div>
+    <div class="voice-popover-list" id="voice-popover-list"></div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

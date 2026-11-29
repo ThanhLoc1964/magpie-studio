@@ -1,0 +1,20 @@
+{
+  "id": "phan-tich-tai-chinh-editorial",
+  "name": "Phân tích Tài chính / Tóm tắt Sách (Editorial)",
+  "category": "editorial",
+  "description": "Phong cách biên tập tạp chí sắc sảo cho tài chính cá nhân, kinh tế, tư duy đầu tư và tóm tắt ý lớn trong sách.",
+  "aspect": "9:16",
+  "targetDurationSec": 60,
+  "recommendedStyleId": "paper-editorial",
+  "recommendedVoice": "Ngọc Huyền",
+  "recommendedBgm": "editorial",
+  "sceneBlueprint": [
+    "Cảnh 1 (intro-hook): Một con số hoặc nghịch lý khiến người xem phải dừng lại.",
+    "Cảnh 2 (title-hero): Tên chủ đề & luận điểm trung tâm.",
+    "Cảnh 3 (narrative): Giải thích nguyên lý kèm ví dụ số tiền thực tế (VNĐ).",
+    "Cảnh 4 (split-compare): Hai kịch bản lựa chọn A vs B sau nhiều năm.",
+    "Cảnh 5 (showcase-swatches): 3 nguyên tắc vàng dễ áp dụng ngay.",
+    "Cảnh 6 (outro-poll): Hỏi quan điểm/thói quen của người xem."
+  ],
+  "promptTemplate": "Hãy dựng video phân tích phong cách tạp chí khoảng {{duration}} giây về chủ đề: \"{{topic}}\".\nĐối tượng người xem: {{audience}}.\nDùng con số cụ thể, phép tính rõ ràng (ghi tiền dạng 3.000.000đ hoặc 2 tỷ, không dùng ký hiệu ₫), lập luận mạch lạc và kết lại bằng 3 điểm hành động rõ ràng.\nGhi chú thêm: {{notes}}"
+}

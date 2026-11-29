@@ -1,0 +1,22 @@
+# Only upload web/public/ to Vercel — never upload videos, projects, caches, Python venv, or .env secrets
+node_modules
+output
+projects
+.cache
+.tmp
+.venv
+.env
+.env.*
+assets
+styles
+content-templates
+scripts
+src
+.agents
+.impeccable
+*.mp4
+*.wav
+*.png
+*.jpg
+*.webp
+*.log

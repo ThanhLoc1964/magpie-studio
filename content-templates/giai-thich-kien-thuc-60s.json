@@ -1,0 +1,21 @@
+{
+  "id": "giai-thich-kien-thuc-60s",
+  "name": "Giải thích kiến thức 60 giây (TikTok / Shorts)",
+  "category": "explainer",
+  "description": "Cấu trúc kể chuyện 6–7 cảnh giữ chân người xem: Mở đầu gây tò mò -> Giới thiệu -> 3–4 ý chính minh họa -> Kết hỏi tương tác.",
+  "aspect": "9:16",
+  "targetDurationSec": 60,
+  "recommendedStyleId": "warm-folk-2d",
+  "recommendedVoice": "Hải Đăng",
+  "recommendedBgm": "lofi-warm",
+  "sceneBlueprint": [
+    "Cảnh 1 (intro-hook): Câu hỏi hoặc sự thật bất ngờ trong 15–22 từ.",
+    "Cảnh 2 (title-hero): Giới thiệu tên chủ đề + tiêu đề nổi bật.",
+    "Cảnh 3 (narrative): Bối cảnh / nguồn gốc cốt lõi kèm minh họa 2D riêng.",
+    "Cảnh 4 (timeline-flow): Quy trình hoặc diễn biến 3–4 bước dễ nhớ.",
+    "Cảnh 5 (split-compare): So sánh thú vị hoặc phá bỏ 1 hiểu lầm phổ biến.",
+    "Cảnh 6 (milestone-trophy): Con số ấn tượng hoặc cột mốc đáng nhớ.",
+    "Cảnh 7 (outro-poll): Câu hỏi bình chọn 2 lựa chọn kích thích comment."
+  ],
+  "promptTemplate": "Hãy tạo video giải thích kiến thức khoảng {{duration}} giây về chủ đề: \"{{topic}}\".\nĐối tượng người xem: {{audience}}.\nYêu cầu triển khai đúng cấu trúc 6–7 cảnh sinh động (mở đầu gây tò mò, tiêu đề, bối cảnh, quy trình, so sánh, số liệu chốt và câu hỏi tương tác cuối video). Mỗi cảnh 20–40 từ tiếng Việt tự nhiên.\nGhi chú thêm: {{notes}}"
+}

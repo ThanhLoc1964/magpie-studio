@@ -1,0 +1,19 @@
+{
+  "id": "quang-cao-san-pham-ngan",
+  "name": "Giới thiệu Sản phẩm / Ưu đãi Nhanh 35–45s",
+  "category": "ads",
+  "description": "Nhịp cắt nhanh, thông điệp cô đọng: Đánh trúng nỗi đau -> Giới thiệu giải pháp -> 3 điểm nổi bật -> Kêu gọi hành động rõ ràng.",
+  "aspect": "9:16",
+  "targetDurationSec": 40,
+  "recommendedStyleId": "bold-poster-ads",
+  "recommendedVoice": "Trúc Ly",
+  "recommendedBgm": "upbeat",
+  "sceneBlueprint": [
+    "Cảnh 1 (intro-hook): Nỗi đau / tình huống khó chịu ai cũng gặp trong 2 giây đầu.",
+    "Cảnh 2 (title-hero): Xuất hiện sản phẩm/giải pháp cùng lời hứa giá trị ngắn gọn.",
+    "Cảnh 3 (showcase-swatches): 3 tính năng hoặc lợi ích đắt giá nhất.",
+    "Cảnh 4 (split-compare): Trước khi dùng vs Sau khi dùng.",
+    "Cảnh 5 (outro-poll): Lời kêu gọi hành động (CTA) rõ ràng."
+  ],
+  "promptTemplate": "Hãy tạo video quảng cáo ngắn khoảng {{duration}} giây giới thiệu: \"{{topic}}\".\nKhách hàng mục tiêu: {{audience}}.\nCâu chữ cực ngắn, đánh mạnh vào lợi ích thật, không bịa thông số, giữ CTA rõ ràng ở cuối video và đặt gọn trong vùng an toàn 9:16.\nGhi chú thêm: {{notes}}"
+}

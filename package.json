@@ -1,0 +1,57 @@
+{
+  "name": "magpie-studio",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "homepage": "https://studio.locchomchia.io.vn",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ThanhLoc1964/magpie-studio.git"
+  },
+  "description": "Programmatic 2D illustrated Vietnamese educational video library powered by Remotion + VieNeu-TTS-v3-Turbo + Antigravity pipeline",
+  "scripts": {
+    "web": "tsx web/server.ts",
+    "agent": "tsx web/server.ts",
+    "video:new": "tsx scripts/new-project.ts",
+    "video:check": "tsx scripts/check-storyboard.ts",
+    "video:media": "tsx scripts/generate-media.ts",
+    "video:tts": "tsx scripts/generate-tts.ts",
+    "video:stills": "tsx scripts/render-stills.ts",
+    "video:render": "tsx scripts/render-video.ts",
+    "video:audio": "tsx scripts/remix-audio.ts",
+    "video:build": "tsx scripts/build-video.ts",
+    "studio": "tsx scripts/open-studio.ts",
+    "mcp": "tsx scripts/mcp-server.ts",
+    "tts:voices": "tsx scripts/list-voices.ts",
+    "tts:setup-offline": "tsx scripts/setup-local-tts.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "clean": "tsx scripts/clean.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/bundler": "4.0.547",
+    "@remotion/cli": "4.0.547",
+    "@remotion/google-fonts": "4.0.547",
+    "@remotion/lottie": "^4.0.547",
+    "@remotion/media-utils": "4.0.547",
+    "@remotion/renderer": "4.0.547",
+    "@remotion/three": "^4.0.547",
+    "lottie-web": "^5.13.0",
+    "qrcode": "^1.5.4",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.547",
+    "three": "^0.187.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "19.1.0",
+    "@types/react-dom": "19.1.0",
+    "@types/three": "^0.187.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}
