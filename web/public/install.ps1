@@ -101,10 +101,26 @@ $InstallDir = if ([string]::IsNullOrWhiteSpace($chosen)) { $defaultDir } else { 
 Write-Ok "Cai dat vao: $InstallDir"
 
 Write-Step "3/5" "Tai ma nguon Loc Chom Chia Studio..."
+# Stop any existing Local Agent listening on port 4400 so updated code loads cleanly
+try {
+  $conns = Get-NetTCPConnection -LocalPort 4400 -State Listen -ErrorAction SilentlyContinue
+  foreach ($c in $conns) {
+    $p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
+    if ($p -and $p.ProcessName -match "^node") {
+      Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      Write-Ok "Da dong Local Agent ban cu (port 4400) de nang cap."
+    }
+  }
+} catch {}
+
 if (Test-Path (Join-Path $InstallDir ".git")) {
   Write-Host "  Thu muc da ton tai -> dang cap nhat phien ban moi nhat..." -ForegroundColor Gray
   Push-Location $InstallDir
-  git pull --ff-only
+  git fetch origin main --quiet
+  git pull --ff-only origin main
+  if ($LASTEXITCODE -ne 0) {
+    Write-Warn "git pull khong the fast-forward (co thay doi cuc bo trong $InstallDir). Hay kiem tra 'git status'."
+  }
   Pop-Location
 } else {
   $parentDir = Split-Path -Parent $InstallDir

@@ -87,6 +87,10 @@
             <span class="agent-bridge-dot" id="agent-bridge-dot"></span>
             <span id="agent-bridge-label">Máy cục bộ · 127.0.0.1:4400</span>
           </button>
+          <button class="agent-update-pill hidden" id="btn-agent-update-pill" type="button" title="Cập nhật Local Agent lên phiên bản mới nhất (1 chạm)">
+            <span class="agent-update-arrow" aria-hidden="true">↑</span>
+            <span id="agent-update-pill-label">Có bản cập nhật mới</span>
+          </button>
           <div class="engine-selects">
             <select id="studio-engine" aria-label="Phương thức kết nối Antigravity"></select>
             <select id="studio-model" aria-label="Model Antigravity"></select>
@@ -1219,6 +1223,19 @@
           </div>
 
           <div class="agent-share-box hidden" id="agent-connected-tools">
+            <div class="agent-update-block" id="agent-update-block">
+              <div class="agent-update-head">
+                <div class="agent-guide-title">Phiên bản Local Agent</div>
+                <span class="agent-version-badge" id="agent-version-badge">Đang kiểm tra…</span>
+              </div>
+              <div class="agent-guide-note" id="agent-update-note" style="margin:0;">
+                Mỗi lần mở biểu tượng ngoài Desktop, Local Agent cũng tự động tải bản vá mới nhất.
+              </div>
+              <div class="agent-update-actions">
+                <button class="btn-ghost btn-xs" id="btn-check-agent-update" type="button">Kiểm tra bản mới</button>
+                <button class="btn-create btn-xs hidden" id="btn-run-agent-update" type="button">Cập nhật ngay (1 chạm)</button>
+              </div>
+            </div>
             <div class="agent-guide-title">Quản lý Token &amp; Link ghép nối 1 chạm</div>
             <div class="inline-prompt-row">
               <input id="agent-current-token" type="text" readonly class="mono-input" />

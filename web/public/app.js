@@ -194,6 +194,8 @@ const state = {
   agentToken: "",
   agentInfo: null,
   agentConnected: false,
+  agentUpdate: null,
+  agentUpdating: false,
 };
 
 // ============================================================================
@@ -804,6 +806,7 @@ async function bootstrap(refreshModels = false) {
     renderTemplatesGallery();
     renderVideosGrid();
     renderJobsSummary();
+    checkAgentUpdate(false);
 
     if (state.selectedVideoSlug) {
       if (state.videos.some((v) => v.slug === state.selectedVideoSlug)) {
@@ -3998,6 +4001,7 @@ async function openAgentConnectModal(customNotice) {
           $("agent-vercel-url-input").value = info.webUiUrl;
         }
         toolsBox?.classList.remove("hidden");
+        checkAgentUpdate(true);
       } catch {
         toolsBox?.classList.add("hidden");
       }
@@ -4139,6 +4143,211 @@ $("btn-copy-magic-link")?.addEventListener("click", async () => {
   const link = `${base}/?agent=${encodeURIComponent(localAddr)}&token=${encodeURIComponent(token || "")}`;
   await navigator.clipboard.writeText(link);
   toast("Đã copy Link 1-Chạm! Dán vào trình duyệt là tự ghép nối ngay.", "ok");
+});
+
+function renderAgentUpdateUi() {
+  const pill = $("btn-agent-update-pill");
+  const pillLabel = $("agent-update-pill-label");
+  const badge = $("agent-version-badge");
+  const note = $("agent-update-note");
+  const runBtn = $("btn-run-agent-update");
+  const checkBtn = $("btn-check-agent-update");
+  const info = state.agentUpdate;
+
+  if (!info) {
+    pill?.classList.add("hidden");
+    return;
+  }
+
+  if (state.agentUpdating) {
+    if (pill) {
+      pill.classList.remove("hidden");
+      pill.disabled = true;
+    }
+    if (pillLabel) pillLabel.textContent = "Đang cập nhật Local Agent…";
+    if (runBtn) {
+      runBtn.disabled = true;
+      runBtn.textContent = "Đang cập nhật…";
+    }
+    if (checkBtn) checkBtn.disabled = true;
+    return;
+  }
+
+  if (pill) pill.disabled = false;
+  if (checkBtn) checkBtn.disabled = false;
+
+  if (info.legacy) {
+    pill?.classList.remove("hidden");
+    if (pillLabel) pillLabel.textContent = "Nâng cấp Local Agent mới";
+    if (badge) {
+      badge.textContent = "Bản cũ";
+      badge.className = "agent-version-badge has-update";
+    }
+    if (note) {
+      note.textContent =
+        "Local Agent đang ở phiên bản cũ (chưa hỗ trợ nút cập nhật 1 chạm). Hãy chạy lại 1 dòng lệnh cài ở tab 'Cài lần đầu' đúng 1 lần để nâng cấp & bật tự động cập nhật.";
+    }
+    if (runBtn) {
+      runBtn.classList.remove("hidden");
+      runBtn.disabled = false;
+      runBtn.textContent = "Mở lệnh nâng cấp";
+    }
+    return;
+  }
+
+  if (!info.supported) {
+    pill?.classList.add("hidden");
+    if (badge) {
+      badge.textContent = "Bản ZIP";
+      badge.className = "agent-version-badge";
+    }
+    if (note) {
+      note.textContent = info.reason || "Cài bằng lệnh 1 dòng để hỗ trợ cập nhật tự động.";
+    }
+    runBtn?.classList.add("hidden");
+    return;
+  }
+
+  if (info.hasUpdate) {
+    const count = info.behindCount || 1;
+    pill?.classList.remove("hidden");
+    if (pillLabel) pillLabel.textContent = `Cập nhật bản mới (↑${count})`;
+    if (badge) {
+      badge.textContent = `${info.localCommit || "?"} → ${info.remoteCommit || "mới"}`;
+      badge.className = "agent-version-badge has-update";
+    }
+    if (note) {
+      const latestMsg = info.recentChanges?.[0] ? ` Mới nhất: "${info.recentChanges[0]}"` : "";
+      note.textContent = `Có ${count} bản cập nhật mới trên GitHub.${latestMsg}`;
+    }
+    if (runBtn) {
+      runBtn.classList.remove("hidden");
+      runBtn.disabled = false;
+      runBtn.textContent = "Cập nhật ngay (1 chạm)";
+    }
+  } else {
+    pill?.classList.add("hidden");
+    if (badge) {
+      badge.textContent = info.offline
+        ? `${info.localCommit || "local"} · offline`
+        : `${info.localCommit || "latest"} · mới nhất`;
+      badge.className = "agent-version-badge";
+    }
+    if (note) {
+      note.textContent = info.offline
+        ? "Không kiểm tra được GitHub (mất mạng hoặc tạm thời không kết nối được)."
+        : "Local Agent đang ở phiên bản mới nhất. Mỗi lần mở từ Desktop cũng tự động cập nhật.";
+    }
+    runBtn?.classList.add("hidden");
+  }
+}
+
+async function checkAgentUpdate(forceRefresh = false) {
+  if (!state.agentConnected) return;
+  try {
+    const res = await fetch(
+      agentUrl(`/api/agent/update-status${forceRefresh ? "?refresh=1" : ""}`),
+      { headers: agentHeaders() }
+    );
+    if (res.status === 404) {
+      state.agentUpdate = { legacy: true, hasUpdate: true };
+      renderAgentUpdateUi();
+      return;
+    }
+    if (!res.ok) return;
+    state.agentUpdate = await res.json();
+    renderAgentUpdateUi();
+  } catch {
+    // Ignore transient network errors during background update checks
+  }
+}
+
+async function waitForAgentRestartAndReconnect(timeoutMs = 20000) {
+  const started = Date.now();
+  await new Promise((r) => setTimeout(r, 1100));
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const res = await fetch(agentUrl("/api/agent/ping"), { headers: agentHeaders() });
+      if (res.ok) {
+        const ping = await res.json();
+        if (ping?.ok && ping?.authorized) return true;
+      }
+    } catch {
+      // Server still restarting
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  return false;
+}
+
+async function runOneTapAgentUpdate() {
+  if (state.agentUpdating) return;
+  if (state.agentUpdate?.legacy) {
+    await openAgentConnectModal();
+    setAgentModalTab("install");
+    toast("Chạy lại lệnh cài 1 dòng đúng 1 lần để bật tự động cập nhật mãi về sau!", "info");
+    return;
+  }
+
+  state.agentUpdating = true;
+  renderAgentUpdateUi();
+  try {
+    const res = await api("/api/agent/update", { method: "POST" });
+    if (!res.updated) {
+      state.agentUpdating = false;
+      toast(res.message || "Local Agent đã ở phiên bản mới nhất.", "ok");
+      await checkAgentUpdate(true);
+      return;
+    }
+
+    if (res.autoRestarting) {
+      toast(res.message || "Đang tự khởi động lại Local Agent phiên bản mới…", "info");
+      const back = await waitForAgentRestartAndReconnect(22000);
+      state.agentUpdating = false;
+      if (back) {
+        toast(`Đã cập nhật thành công lên bản ${res.currentCommit || "mới nhất"}!`, "ok");
+        await bootstrap(true);
+        await checkAgentUpdate(true);
+      } else {
+        toast(
+          "Đã tải xong bản mới! Hãy đợi thêm vài giây rồi tải lại trang (F5) nếu chưa tự kết nối.",
+          "info"
+        );
+        renderAgentUpdateUi();
+      }
+    } else {
+      state.agentUpdating = false;
+      toast(res.message || "Đã tải bản mới — hãy khởi động lại cửa sổ Local Agent!", "ok");
+      await checkAgentUpdate(true);
+    }
+  } catch (err) {
+    state.agentUpdating = false;
+    renderAgentUpdateUi();
+    toast(err.message || "Không thể cập nhật Local Agent.", "err");
+  }
+}
+
+$("btn-agent-update-pill")?.addEventListener("click", runOneTapAgentUpdate);
+$("btn-run-agent-update")?.addEventListener("click", runOneTapAgentUpdate);
+$("btn-check-agent-update")?.addEventListener("click", async () => {
+  const btn = $("btn-check-agent-update");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Đang kiểm tra…";
+  }
+  try {
+    await checkAgentUpdate(true);
+    if (state.agentUpdate?.hasUpdate && !state.agentUpdate?.legacy) {
+      toast(`Phát hiện ${state.agentUpdate.behindCount} bản cập nhật mới!`, "info");
+    } else if (state.agentUpdate?.supported && !state.agentUpdate?.offline) {
+      toast("Local Agent đã ở phiên bản mới nhất!", "ok");
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Kiểm tra bản mới";
+    }
+  }
 });
 
 // ============================================================================

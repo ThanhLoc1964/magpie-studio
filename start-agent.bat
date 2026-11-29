@@ -10,6 +10,7 @@ set "npm_config_cache=%~dp0.cache\npm"
 set "PUPPETEER_CACHE_DIR=%~dp0.cache\browser"
 set "HF_HOME=%~dp0.cache\huggingface"
 set "PYTHONUTF8=1"
+set "STUDIO_SUPERVISED=1"
 if not defined STUDIO_AUTO_OPEN set "STUDIO_AUTO_OPEN=1"
 
 if not exist "%TEMP%" mkdir "%TEMP%" >nul 2>&1
@@ -26,6 +27,45 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+
+rem Auto-update from GitHub when opening via Desktop shortcut (skips silently if offline or dirty)
+if "%STUDIO_NO_AUTO_UPDATE%"=="1" goto skip_auto_update
+if not exist "%~dp0.git" goto skip_auto_update
+where git >nul 2>&1
+if errorlevel 1 goto skip_auto_update
+
+set "DIRTY_COUNT="
+for /f %%d in ('git status --porcelain --untracked-files=no 2^>nul') do set "DIRTY_COUNT=1"
+if defined DIRTY_COUNT goto skip_auto_update
+
+echo [Cap nhat] Dang kiem tra ban moi tren GitHub...
+git fetch origin main --quiet >nul 2>&1
+if errorlevel 1 goto skip_auto_update
+
+set "BEHIND_COUNT=0"
+for /f %%c in ('git rev-list --count HEAD..origin/main 2^>nul') do set "BEHIND_COUNT=%%c"
+if "%BEHIND_COUNT%"=="0" goto skip_auto_update
+if "%BEHIND_COUNT%"=="" goto skip_auto_update
+
+set "OLD_HEAD="
+for /f %%h in ('git rev-parse HEAD 2^>nul') do set "OLD_HEAD=%%h"
+echo [Cap nhat] Phat hien %BEHIND_COUNT% ban cap nhat moi -^> dang tu dong tai ve...
+git pull --ff-only origin main
+if errorlevel 1 (
+  echo [!] Khong the tu dong cap nhat ^(se tiep tuc chay phien ban hien tai^).
+  goto skip_auto_update
+)
+echo [OK] Da cap nhat len phien ban moi nhat!
+
+if defined OLD_HEAD (
+  git diff --name-only %OLD_HEAD% HEAD 2>nul | findstr /i /r "^package\.json$ ^package-lock\.json$" >nul
+  if not errorlevel 1 (
+    echo [Cap nhat] Phat hien thu vien moi -^> dang chay npm install...
+    call npm install --no-audit --no-fund
+  )
+)
+
+:skip_auto_update
 
 if not exist "%~dp0node_modules" (
   echo.
@@ -51,5 +91,16 @@ echo   Giu cua so nay mo trong suot qua trinh su dung.
 echo ===============================================================
 echo.
 
+:run_agent
 call npm run agent
+set "AGENT_EXIT=%ERRORLEVEL%"
+if "%AGENT_EXIT%"=="75" (
+  echo.
+  echo ===============================================================
+  echo   [Cap nhat] Dang tu khoi dong lai Local Agent phien ban moi...
+  echo ===============================================================
+  echo.
+  set "STUDIO_AUTO_OPEN=0"
+  goto run_agent
+)
 pause

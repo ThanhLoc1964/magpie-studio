@@ -11,6 +11,7 @@ export npm_config_cache="$DIR/.cache/npm"
 export PUPPETEER_CACHE_DIR="$DIR/.cache/browser"
 export HF_HOME="$DIR/.cache/huggingface"
 export PYTHONUTF8="1"
+export STUDIO_SUPERVISED="1"
 export STUDIO_AUTO_OPEN="${STUDIO_AUTO_OPEN:-1}"
 
 mkdir -p "$TEMP" "$npm_config_cache"
@@ -20,6 +21,29 @@ if ! command -v node >/dev/null 2>&1; then
   echo "[LOI] May ban chua cai Node.js (yeu cau Node.js 20+)."
   echo "Hay tai tai: https://nodejs.org/"
   exit 1
+fi
+
+# Auto-update from GitHub on launch (skips silently if offline or local tracked files are modified)
+if [ "${STUDIO_NO_AUTO_UPDATE:-0}" != "1" ] && [ -d "$DIR/.git" ] && command -v git >/dev/null 2>&1; then
+  if [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null || true)" ]; then
+    echo "[Cap nhat] Dang kiem tra ban moi tren GitHub..."
+    if git fetch origin main --quiet 2>/dev/null; then
+      BEHIND="$(git rev-list --count HEAD..origin/main 2>/dev/null || echo 0)"
+      if [ "${BEHIND:-0}" -gt 0 ]; then
+        OLD_HEAD="$(git rev-parse HEAD 2>/dev/null || true)"
+        echo "[Cap nhat] Phat hien $BEHIND ban cap nhat moi -> dang tu dong tai ve..."
+        if git pull --ff-only origin main; then
+          echo "[OK] Da cap nhat len phien ban moi nhat!"
+          if [ -n "$OLD_HEAD" ] && git diff --name-only "$OLD_HEAD" HEAD 2>/dev/null | grep -Eq '^(package\.json|package-lock\.json)$'; then
+            echo "[Cap nhat] Phat hien thu vien moi -> dang chay npm install..."
+            npm install --no-audit --no-fund
+          fi
+        else
+          echo "[!] Khong the tu dong cap nhat (se tiep tuc chay phien ban hien tai)."
+        fi
+      fi
+    fi
+  fi
 fi
 
 if [ ! -d "$DIR/node_modules" ]; then
@@ -38,4 +62,19 @@ echo "  Giu cua so nay mo trong suot qua trinh su dung."
 echo "==============================================================="
 echo ""
 
-npm run agent
+while true; do
+  set +e
+  npm run agent
+  AGENT_EXIT=$?
+  set -e
+  if [ "$AGENT_EXIT" -eq 75 ]; then
+    echo ""
+    echo "==============================================================="
+    echo "  [Cap nhat] Dang tu khoi dong lai Local Agent phien ban moi..."
+    echo "==============================================================="
+    echo ""
+    export STUDIO_AUTO_OPEN="0"
+    continue
+  fi
+  exit "$AGENT_EXIT"
+done

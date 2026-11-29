@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
@@ -29,7 +29,7 @@ import {
   downloadMediaToCache,
   searchStockMedia,
 } from "../scripts/lib/media-gen";
-import { getProjectPaths } from "../scripts/lib/project-io";
+import { ensureActiveProjectFiles, getProjectPaths } from "../scripts/lib/project-io";
 import { lintProject } from "../scripts/lib/storyboard-lint";
 import {
   loadStudioConfig,
@@ -118,6 +118,286 @@ function loadOrCreateAgentToken(): string {
 }
 
 let activeAgentToken = loadOrCreateAgentToken();
+
+interface AgentUpdateStatus {
+  supported: boolean;
+  reason?: string;
+  offline?: boolean;
+  branch?: string;
+  localCommit?: string;
+  localSubject?: string;
+  remoteCommit?: string;
+  behindCount: number;
+  hasUpdate: boolean;
+  recentChanges: string[];
+  dirty: boolean;
+  supervised: boolean;
+  checkedAt: string;
+}
+
+let cachedUpdateStatus: { expiresAt: number; data: AgentUpdateStatus } | null = null;
+let updateInProgress = false;
+
+function runGit(
+  args: string[],
+  timeoutMs = 10000
+): Promise<{ ok: boolean; stdout: string; stderr: string }> {
+  return new Promise((resolve) => {
+    execFile(
+      "git",
+      args,
+      {
+        cwd: config.workspaceRoot,
+        timeout: timeoutMs,
+        windowsHide: true,
+        encoding: "utf8",
+        maxBuffer: 2 * 1024 * 1024,
+      },
+      (err, stdout, stderr) => {
+        resolve({
+          ok: !err,
+          stdout: (stdout || "").trim(),
+          stderr: (stderr || "").trim(),
+        });
+      }
+    );
+  });
+}
+
+function runNpmInstallInWorkspace(): Promise<{ ok: boolean; output: string }> {
+  return new Promise((resolve) => {
+    const env = {
+      ...process.env,
+      TEMP: config.paths.tempDir,
+      TMP: config.paths.tempDir,
+      TMPDIR: config.paths.tempDir,
+      npm_config_cache: config.paths.npmCacheDir,
+      PUPPETEER_CACHE_DIR: config.paths.browserCacheDir,
+    };
+    const isWin = process.platform === "win32";
+    const bin = isWin ? process.env.ComSpec || "cmd.exe" : "npm";
+    const args = isWin
+      ? ["/d", "/s", "/c", "npm", "install", "--no-audit", "--no-fund"]
+      : ["install", "--no-audit", "--no-fund"];
+
+    execFile(
+      bin,
+      args,
+      {
+        cwd: config.workspaceRoot,
+        env,
+        timeout: 180_000,
+        windowsHide: true,
+        encoding: "utf8",
+        maxBuffer: 8 * 1024 * 1024,
+      },
+      (err, stdout, stderr) => {
+        resolve({
+          ok: !err,
+          output: `${stdout || ""}\n${stderr || ""}`.trim(),
+        });
+      }
+    );
+  });
+}
+
+async function getAgentUpdateStatus(forceRefresh = false): Promise<AgentUpdateStatus> {
+  const now = Date.now();
+  if (!forceRefresh && cachedUpdateStatus && cachedUpdateStatus.expiresAt > now) {
+    return cachedUpdateStatus.data;
+  }
+
+  const supervised = process.env.STUDIO_SUPERVISED === "1";
+  const checkedAt = new Date().toISOString();
+  const gitDir = path.join(config.workspaceRoot, ".git");
+  if (!fs.existsSync(gitDir)) {
+    const res: AgentUpdateStatus = {
+      supported: false,
+      reason: "Thư mục cài đặt không phải git repository (tải ZIP thủ công).",
+      behindCount: 0,
+      hasUpdate: false,
+      recentChanges: [],
+      dirty: false,
+      supervised,
+      checkedAt,
+    };
+    cachedUpdateStatus = { expiresAt: now + 180_000, data: res };
+    return res;
+  }
+
+  const [branchRes, localRes, subjectRes, dirtyRes] = await Promise.all([
+    runGit(["rev-parse", "--abbrev-ref", "HEAD"]),
+    runGit(["rev-parse", "--short", "HEAD"]),
+    runGit(["log", "-1", "--pretty=%s"]),
+    runGit(["status", "--porcelain", "--untracked-files=no"]),
+  ]);
+
+  const branch =
+    branchRes.ok && branchRes.stdout && branchRes.stdout !== "HEAD"
+      ? branchRes.stdout
+      : "main";
+  const localCommit = localRes.ok ? localRes.stdout : "";
+  const localSubject = subjectRes.ok ? subjectRes.stdout : "";
+  const dirty = Boolean(dirtyRes.ok && dirtyRes.stdout.length > 0);
+
+  const fetchRes = await runGit(["fetch", "origin", branch, "--quiet"], 8000);
+  if (!fetchRes.ok) {
+    const res: AgentUpdateStatus = {
+      supported: true,
+      offline: true,
+      branch,
+      localCommit,
+      localSubject,
+      behindCount: 0,
+      hasUpdate: false,
+      recentChanges: [],
+      dirty,
+      supervised,
+      checkedAt,
+    };
+    cachedUpdateStatus = { expiresAt: now + 60_000, data: res };
+    return res;
+  }
+
+  const [remoteRes, behindRes, logRes] = await Promise.all([
+    runGit(["rev-parse", "--short", `origin/${branch}`]),
+    runGit(["rev-list", "--count", `HEAD..origin/${branch}`]),
+    runGit(["log", "--pretty=%s", "-n", "5", `HEAD..origin/${branch}`]),
+  ]);
+
+  const behindCount = behindRes.ok ? Math.max(0, Number.parseInt(behindRes.stdout, 10) || 0) : 0;
+  const recentChanges =
+    logRes.ok && logRes.stdout
+      ? logRes.stdout
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+      : [];
+
+  const res: AgentUpdateStatus = {
+    supported: true,
+    offline: false,
+    branch,
+    localCommit,
+    localSubject,
+    remoteCommit: remoteRes.ok ? remoteRes.stdout : localCommit,
+    behindCount,
+    hasUpdate: behindCount > 0,
+    recentChanges,
+    dirty,
+    supervised,
+    checkedAt,
+  };
+  cachedUpdateStatus = { expiresAt: now + 180_000, data: res };
+  return res;
+}
+
+async function performAgentOneTapUpdate(): Promise<{
+  updated: boolean;
+  previousCommit: string;
+  currentCommit: string;
+  depsInstalled: boolean;
+  autoRestarting: boolean;
+  message: string;
+}> {
+  if (updateInProgress) {
+    throw Object.assign(new Error("Quá trình cập nhật đang chạy, vui lòng đợi vài giây."), {
+      statusCode: 409,
+    });
+  }
+  const hasRunningJob = jobManager.listJobs().some((j) => j.status === "running");
+  if (hasRunningJob) {
+    throw Object.assign(
+      new Error("Đang có tiến trình tạo Video/Poster/Slide chạy dở — hãy đợi xong rồi cập nhật."),
+      { statusCode: 409 }
+    );
+  }
+  if (!fs.existsSync(path.join(config.workspaceRoot, ".git"))) {
+    throw Object.assign(
+      new Error("Bản cài hiện tại không dùng Git — hãy chạy lại lệnh cài 1 dòng để cập nhật."),
+      { statusCode: 400 }
+    );
+  }
+
+  updateInProgress = true;
+  try {
+    const dirtyRes = await runGit(["status", "--porcelain", "--untracked-files=no"]);
+    if (dirtyRes.ok && dirtyRes.stdout.length > 0) {
+      throw Object.assign(
+        new Error("Phát hiện tệp mã nguồn đang sửa cục bộ chưa commit — không tự ghi đè để bảo vệ code của bạn."),
+        { statusCode: 409 }
+      );
+    }
+
+    const branchRes = await runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
+    const branch =
+      branchRes.ok && branchRes.stdout && branchRes.stdout !== "HEAD"
+        ? branchRes.stdout
+        : "main";
+    const prevFullRes = await runGit(["rev-parse", "HEAD"]);
+    const prevShortRes = await runGit(["rev-parse", "--short", "HEAD"]);
+    const previousFull = prevFullRes.stdout;
+    const previousCommit = prevShortRes.stdout;
+
+    const fetchRes = await runGit(["fetch", "origin", branch, "--quiet"], 12_000);
+    if (!fetchRes.ok) {
+      throw Object.assign(
+        new Error(`Không thể kết nối GitHub để tải bản mới (${fetchRes.stderr || "kiểm tra mạng"}).`),
+        { statusCode: 502 }
+      );
+    }
+
+    const pullRes = await runGit(["pull", "--ff-only", "origin", branch], 20_000);
+    if (!pullRes.ok) {
+      throw Object.assign(
+        new Error(`Không thể tự cập nhật nhanh (git pull --ff-only thất bại): ${pullRes.stderr || pullRes.stdout}`),
+        { statusCode: 409 }
+      );
+    }
+
+    const currFullRes = await runGit(["rev-parse", "HEAD"]);
+    const currShortRes = await runGit(["rev-parse", "--short", "HEAD"]);
+    const currentFull = currFullRes.stdout;
+    const currentCommit = currShortRes.stdout;
+    const updated = Boolean(previousFull && currentFull && previousFull !== currentFull);
+
+    let depsInstalled = false;
+    if (updated) {
+      const diffRes = await runGit(["diff", "--name-only", previousFull, currentFull]);
+      const changedFiles = (diffRes.stdout || "").split(/\r?\n/).map((s) => s.trim());
+      if (changedFiles.includes("package.json") || changedFiles.includes("package-lock.json")) {
+        const npmRes = await runNpmInstallInWorkspace();
+        if (!npmRes.ok) {
+          throw Object.assign(
+            new Error(`Đã tải mã mới (${currentCommit}) nhưng npm install lỗi: ${npmRes.output.slice(-300)}`),
+            { statusCode: 500 }
+          );
+        }
+        depsInstalled = true;
+      }
+      ensureActiveProjectFiles(config);
+    }
+
+    cachedUpdateStatus = null;
+    const autoRestarting = updated && process.env.STUDIO_SUPERVISED === "1";
+    const message = !updated
+      ? `Local Agent đã ở phiên bản mới nhất (${currentCommit}).`
+      : autoRestarting
+        ? `Đã cập nhật ${previousCommit} → ${currentCommit}. Đang tự khởi động lại Local Agent…`
+        : `Đã cập nhật ${previousCommit} → ${currentCommit}. Hãy khởi động lại cửa sổ Local Agent để áp dụng.`;
+
+    return {
+      updated,
+      previousCommit,
+      currentCommit,
+      depsInstalled,
+      autoRestarting,
+      message,
+    };
+  } finally {
+    updateInProgress = false;
+  }
+}
 
 function rotateAgentToken(): string {
   const fresh = generateAgentToken();
@@ -582,6 +862,33 @@ async function handleApi(
   if (method === "POST" && p === "/api/agent/rotate-token") {
     const nextToken = rotateAgentToken();
     sendJson(res, 200, { token: nextToken });
+    return true;
+  }
+
+  if (method === "GET" && p === "/api/agent/update-status") {
+    const refresh = url.searchParams.get("refresh") === "1";
+    const status = await getAgentUpdateStatus(refresh);
+    sendJson(res, 200, status);
+    return true;
+  }
+
+  if (method === "POST" && p === "/api/agent/update") {
+    try {
+      const result = await performAgentOneTapUpdate();
+      sendJson(res, 200, { ok: true, ...result });
+      if (result.autoRestarting) {
+        setTimeout(() => {
+          console.log(
+            `\n  [Cap nhat] Da tai phien ban moi (${result.currentCommit}) — dang khoi dong lai Local Agent...`
+          );
+          server.close(() => process.exit(75));
+          setTimeout(() => process.exit(75), 1500).unref();
+        }, 350);
+      }
+    } catch (err) {
+      const e = err as Error & { statusCode?: number };
+      sendJson(res, e.statusCode || 500, { error: e.message || "Cập nhật thất bại." });
+    }
     return true;
   }
 
