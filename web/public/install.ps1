@@ -130,7 +130,13 @@ $env:npm_config_cache = Join-Path $InstallDir ".cache\npm"
 $env:PUPPETEER_CACHE_DIR = Join-Path $InstallDir ".cache\browser"
 New-Item -ItemType Directory -Path $env:TEMP, $env:npm_config_cache -Force | Out-Null
 
-npm install --no-audit --no-fund
+# Use npm.cmd instead of npm so Windows PowerShell Restricted ExecutionPolicy never blocks npm.ps1
+$npmCmd = Get-Command npm.cmd -ErrorAction SilentlyContinue
+if ($npmCmd) {
+  & $npmCmd.Source install --no-audit --no-fund
+} else {
+  & cmd.exe /c "npm install --no-audit --no-fund"
+}
 if ($LASTEXITCODE -ne 0) {
   Pop-Location
   Write-Host "  [LOI] npm install that bai. Hay kiem tra ket noi mang va thu lai." -ForegroundColor Red
