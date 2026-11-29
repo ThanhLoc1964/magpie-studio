@@ -26,7 +26,7 @@
     "tts:setup-offline": "tsx scripts/setup-local-tts.ts",
     "doctor": "tsx scripts/doctor.ts",
     "clean": "tsx scripts/clean.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsx scripts/ensure-active-project.ts && tsc --noEmit"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",

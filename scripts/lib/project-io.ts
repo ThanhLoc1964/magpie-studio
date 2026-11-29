@@ -281,3 +281,91 @@ export const ACTIVE_PROJECT: {
   fs.writeFileSync(activeFile, content, "utf8");
   return { paths: p, storyboard, timeline };
 }
+
+/**
+ * Ensures `src/active-project.ts` and `src/.active-illustrations.tsx` exist so
+ * `tsc --noEmit` works cleanly on fresh clones before any render has run.
+ * When `slug` is provided, syncs that project directly (falling back to a valid
+ * placeholder stub if its storyboard has syntax errors yet to be linted/fixed).
+ */
+export function ensureActiveProjectFiles(
+  config: ResolvedStudioConfig,
+  slug?: string
+): void {
+  const activeFile = path.join(config.workspaceRoot, "src", "active-project.ts");
+  const activeIllusDest = path.join(config.workspaceRoot, "src", ".active-illustrations.tsx");
+
+  if (slug) {
+    try {
+      syncActiveProject(config, slug);
+      return;
+    } catch {
+      // Fall through to guarantee valid stub files exist for TypeScript.
+    }
+  }
+
+  if (fs.existsSync(activeFile) && fs.existsSync(activeIllusDest)) {
+    return;
+  }
+
+  const demoStoryboard = path.join(
+    config.paths.projectsDir,
+    "demo-ca-phe-sua-da",
+    "storyboard.json"
+  );
+  if (fs.existsSync(demoStoryboard)) {
+    try {
+      syncActiveProject(config, "demo-ca-phe-sua-da");
+      return;
+    } catch {
+      // Fall through to empty placeholder stub below.
+    }
+  }
+
+  fs.mkdirSync(path.dirname(activeFile), { recursive: true });
+  if (!fs.existsSync(activeIllusDest)) {
+    fs.writeFileSync(
+      activeIllusDest,
+      `import type { IllustrationMap } from "./types/storyboard";\nexport const ILLUSTRATIONS: IllustrationMap = {};\n`,
+      "utf8"
+    );
+  }
+  if (!fs.existsSync(activeFile)) {
+    const stubStoryboard: Storyboard = {
+      slug: "placeholder",
+      title: "Placeholder",
+      aspect: "9:16",
+      fps: 30,
+      defaultTheme: "warm-folk",
+      showProgressBar: false,
+      showChannelBadge: false,
+      scenes: [{ id: "s01", type: "title-hero", narration: "Placeholder" }],
+    };
+    const stubTimeline: TimelineData = {
+      slug: "placeholder",
+      fps: 30,
+      generatedAt: new Date().toISOString(),
+      totalDurationInFrames: 90,
+      totalDurationInSec: 3,
+      scenes: [],
+    };
+    fs.writeFileSync(
+      activeFile,
+      `// AUTO-GENERATED placeholder stub (will be overwritten on first render/sync)
+import type { IllustrationMap, Storyboard, TimelineData } from "./types/storyboard";
+import { ILLUSTRATIONS } from "./.active-illustrations";
+
+export const ACTIVE_PROJECT: {
+  storyboard: Storyboard;
+  timeline: TimelineData;
+  illustrations: IllustrationMap;
+} = {
+  storyboard: ${JSON.stringify(stubStoryboard, null, 2)},
+  timeline: ${JSON.stringify(stubTimeline, null, 2)},
+  illustrations: ILLUSTRATIONS,
+};
+`,
+      "utf8"
+    );
+  }
+}

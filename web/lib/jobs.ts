@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { storyboardHasPendingMedia } from "../../scripts/lib/media-gen";
-import { loadStoryboard } from "../../scripts/lib/project-io";
+import { ensureActiveProjectFiles, loadStoryboard } from "../../scripts/lib/project-io";
 import type { ResolvedStudioConfig } from "../../scripts/lib/studio-config";
 import {
   createDesktopConversation,
@@ -390,6 +390,9 @@ export class JobManager {
     scriptName: string,
     scriptArgs: string[] = []
   ): Promise<{ code: number; output: string }> {
+    if (scriptName === "typecheck") {
+      ensureActiveProjectFiles(this.config);
+    }
     const cmd = this.resolveNodeScriptCommand(scriptName, scriptArgs);
     const stepKey = `npm-${scriptName}-${Date.now()}`;
     const startedAt = Date.now();
@@ -595,6 +598,7 @@ export class JobManager {
 
       // Step 2: Typecheck + Vietnamese QA check (with 1 automatic AI self-fix round if needed)
       this.appendLog(job, `\n[Bước 2/5] Kiểm tra TypeScript & QA tiếng Việt...\n`);
+      ensureActiveProjectFiles(this.config, slug);
       let tc = await this.runNpmStep(job, "typecheck");
       if (isCancelled()) return;
       let qa = await this.runNpmStep(job, "video:check", [slug]);
@@ -620,6 +624,7 @@ export class JobManager {
           throw new Error(`Antigravity không thể tự sửa lỗi (exit ${fixTurn.code}).`);
         }
 
+        ensureActiveProjectFiles(this.config, slug);
         tc = await this.runNpmStep(job, "typecheck");
         if (isCancelled()) return;
         qa = await this.runNpmStep(job, "video:check", [slug]);

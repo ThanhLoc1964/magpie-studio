@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadStudioConfig } from "./lib/studio-config";
-import { getProjectPaths } from "./lib/project-io";
+import { ensureActiveProjectFiles, getProjectPaths } from "./lib/project-io";
 
 function parseArgs(argv: string[]) {
   const args = argv.slice(2);
@@ -150,6 +150,7 @@ export const ILLUSTRATIONS: IllustrationMap = {
 
   fs.writeFileSync(p.storyboardPath, JSON.stringify(storyboard, null, 2), "utf8");
   fs.writeFileSync(p.illustrationsPath, illustrationsTemplate, "utf8");
+  ensureActiveProjectFiles(config, slug);
 
   console.log(`Created new video project: ${p.projectDir}`);
   console.log(`  - Storyboard:    ${path.relative(config.workspaceRoot, p.storyboardPath)}`);
