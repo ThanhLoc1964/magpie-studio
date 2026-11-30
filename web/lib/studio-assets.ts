@@ -5,6 +5,12 @@ import { generateSceneImage } from "../../scripts/lib/media-gen";
 import type { ImageProviderMode, ResolvedStudioConfig } from "../../scripts/lib/studio-config";
 import type { AspectRatio, ThemeName } from "../../src/types/storyboard";
 import { assertSafeId, listStyles, slugifyVietnamese } from "./store";
+import {
+  deriveCleanTopicForSlug,
+  ingestReferencedDocuments,
+  resolveWorkspaceDocStagingDir,
+  type IngestedDocument,
+} from "./doc-ingest";
 
 // ============================================================================
 // IMAGE STUDIO (OUTPUT/IMAGES ON DRIVE D)
@@ -977,15 +983,48 @@ export function buildCreateSlidePrompt(
     aspect?: "16:9" | "4:3";
     notes?: string;
     audience?: string;
+    strictDocuments?: boolean;
   }
-): { slug: string; deckJsonPath: string; prompt: string } {
+): {
+  slug: string;
+  deckJsonPath: string;
+  prompt: string;
+  ingestedDocs: IngestedDocument[];
+  docWarnings: string[];
+} {
   const slug = assertSafeId(
-    input.slug?.trim() || slugifyVietnamese(input.topic).slice(0, 42) || `slide-${Date.now().toString(36)}`,
+    input.slug?.trim() ||
+      slugifyVietnamese(deriveCleanTopicForSlug(input.topic)).slice(0, 42) ||
+      `slide-${Date.now().toString(36)}`,
     "Slide slug"
   );
   const dir = getSlideDeckDir(config, slug);
   fs.mkdirSync(dir, { recursive: true });
   const deckJsonPath = path.join(dir, "deck.json");
+  const docStagingDir = resolveWorkspaceDocStagingDir(
+    config,
+    path.join(dir, "sources"),
+    `slide-${slug}`
+  );
+  const topicIngest = ingestReferencedDocuments(config, input.topic.trim(), {
+    stagingDir: docStagingDir,
+    strict: Boolean(input.strictDocuments),
+  });
+  const notesIngest = input.notes?.trim()
+    ? ingestReferencedDocuments(config, input.notes.trim(), {
+        stagingDir: docStagingDir,
+        strict: Boolean(input.strictDocuments),
+      })
+    : null;
+  const ingestedDocs = [...topicIngest.documents];
+  const seen = new Set(ingestedDocs.map((d) => d.originalPath.toLowerCase()));
+  for (const d of notesIngest?.documents || []) {
+    if (!seen.has(d.originalPath.toLowerCase())) {
+      seen.add(d.originalPath.toLowerCase());
+      ingestedDocs.push(d);
+    }
+  }
+  const docWarnings = [...topicIngest.warnings, ...(notesIngest?.warnings || [])];
   const styles = listStyles(config);
   const style = styles.find((s) => s.id === input.styleId) || styles[0];
   const theme = style?.defaultTheme || "paper-editorial";
@@ -997,11 +1036,11 @@ export function buildCreateSlidePrompt(
     `Hãy biên soạn một bộ **Slide Thuyết Trình Tiếng Việt** chất lượng cao và ghi trực tiếp file JSON vào đường dẫn tuyệt đối: \`${deckJsonPath}\`.`,
     ``,
     `## Yêu cầu nội dung`,
-    `- **Chủ đề:** ${input.topic.trim()}`,
+    `- **Chủ đề:** ${topicIngest.sanitizedText}`,
     `- **Loại deck:** ${deckType}`,
     `- **Số trang mục tiêu:** đúng ${count} slide (mở đầu bằng \`cover\`, kết thúc bằng \`closing\`, ở giữa phối hợp linh hoạt \`bullets\`, \`two-col\`, \`metrics\`, \`timeline\`, \`section\`, \`quote\`).`,
     `- **Đối tượng người nghe:** ${input.audience?.trim() || "Người xem chuyên môn & học viên tiếng Việt"}`,
-    input.notes?.trim() ? `- **Ghi chú thêm:** ${input.notes.trim()}` : "",
+    notesIngest?.sanitizedText ? `- **Ghi chú thêm:** ${notesIngest.sanitizedText}` : "",
     ``,
     `## Cấu trúc JSON bắt buộc cho \`${deckJsonPath}\``,
     `\`\`\``,
@@ -1031,27 +1070,53 @@ export function buildCreateSlidePrompt(
     `- Mỗi slide đều có \`speakerNotes\` tự nhiên để người thuyết trình đọc theo.`,
     `- Dùng \`đ\` hoặc \`VNĐ\`, không dùng ký tự \`₫\`.`,
     `- **QUAN TRỌNG:** KHÔNG chạy lệnh terminal/shell nào. Chỉ dùng công cụ \`write_file\` để ghi đúng file JSON hợp lệ vào \`${deckJsonPath}\` (hệ thống sẽ tự biên dịch sang HTML trình chiếu ngay sau khi bạn ghi xong).`,
+    topicIngest.promptContextBlock ? `\n${topicIngest.promptContextBlock}` : "",
+    notesIngest?.promptContextBlock && notesIngest.documents.some((d) => !topicIngest.documents.some((td) => td.originalPath.toLowerCase() === d.originalPath.toLowerCase()))
+      ? `\n${notesIngest.promptContextBlock}`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
 
-  return { slug, deckJsonPath, prompt };
+  return { slug, deckJsonPath, prompt, ingestedDocs, docWarnings };
 }
 
 export function buildReviseSlidePrompt(
   config: ResolvedStudioConfig,
   slug: string,
-  instruction: string
-): { deckJsonPath: string; prompt: string } {
+  instruction: string,
+  strictDocuments = false
+): {
+  deckJsonPath: string;
+  prompt: string;
+  ingestedDocs: IngestedDocument[];
+  docWarnings: string[];
+} {
   const safeSlug = assertSafeId(slug, "Slide slug");
-  const deckJsonPath = path.join(getSlideDeckDir(config, safeSlug), "deck.json");
-  const prompt = [
+  const dir = getSlideDeckDir(config, safeSlug);
+  const deckJsonPath = path.join(dir, "deck.json");
+  const docStagingDir = resolveWorkspaceDocStagingDir(
+    config,
+    path.join(dir, "sources"),
+    `slide-${safeSlug}`
+  );
+  const ingest = ingestReferencedDocuments(config, instruction.trim(), {
+    stagingDir: docStagingDir,
+    strict: strictDocuments,
+  });
+  const lines = [
     `Hãy đọc file bộ slide hiện có tại \`${deckJsonPath}\` và chỉnh sửa trực tiếp theo yêu cầu sau:`,
     ``,
-    `> ${instruction.trim()}`,
+    `> ${ingest.sanitizedText}`,
     ``,
     `- Giữ đúng định dạng JSON hợp lệ của \`deck.json\` (các layout hỗ trợ: \`cover\`, \`section\`, \`bullets\`, \`two-col\`, \`metrics\`, \`timeline\`, \`quote\`, \`closing\`).`,
     `- KHÔNG chạy lệnh terminal/shell nào — chỉ đọc và ghi lại \`${deckJsonPath}\`, sau đó tóm tắt ngắn gọn các slide đã sửa.`,
-  ].join("\n");
-  return { deckJsonPath, prompt };
+  ];
+  if (ingest.promptContextBlock) lines.push(``, ingest.promptContextBlock);
+  return {
+    deckJsonPath,
+    prompt: lines.join("\n"),
+    ingestedDocs: ingest.documents,
+    docWarnings: ingest.warnings,
+  };
 }

@@ -16,7 +16,8 @@ export interface LintIssue {
     | "NARRATION_PACING"
     | "MISSING_ILLUSTRATION"
     | "SAFE_ZONE_CROWDING"
-    | "MISSING_HOOK";
+    | "MISSING_HOOK"
+    | "SCAFFOLD_PLACEHOLDER";
   sceneId: string;
   message: string;
 }
@@ -96,6 +97,23 @@ export function lintProject(
   const customKeys = extractCustomIllustrationKeys(p.illustrationsPath);
   const knownIllus = new Set([...builtInKeys, ...customKeys]);
   const isVertical = (storyboard.aspect ?? "9:16") === "9:16";
+
+  // Check untouched scaffold placeholder template (prevents rendering blank default template)
+  const hasPlaceholderContext = storyboard.scenes.some((s) =>
+    s.narration.includes("Đây là phần nội dung chính đầu tiên được tóm tắt từ tài liệu của bạn.")
+  );
+  const hasPlaceholderTitle = storyboard.scenes.some(
+    (s) => (s.heading || "").trim() === "CHỦ ĐỀ MỚI"
+  );
+  if (hasPlaceholderContext || hasPlaceholderTitle) {
+    issues.push({
+      severity: "error",
+      code: "SCAFFOLD_PLACEHOLDER",
+      sceneId: storyboard.scenes[0]?.id || "s01",
+      message:
+        "Storyboard vẫn đang chứa nội dung khung mẫu mặc định (chưa được biên soạn theo tài liệu/chủ đề người dùng).",
+    });
+  }
 
   // Check Scene 1 hook
   const firstScene = storyboard.scenes[0];

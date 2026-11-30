@@ -10,8 +10,10 @@ import {
   getDesktopConversationState,
   spawnAgyPrompt,
   type AgentStreamEvent,
+  type AgyExitMeta,
   type AntigravityEngine,
 } from "./antigravity";
+import type { IngestedDocument } from "./doc-ingest";
 import {
   buildStyleFromVideoPrompt,
   downloadReferenceVideo,
@@ -71,6 +73,60 @@ export interface StudioJob {
 }
 
 type JobListener = (job: StudioJob) => void;
+
+function sha256File(filePath: string): string | null {
+  try {
+    if (!fs.existsSync(filePath)) return null;
+    return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+  } catch {
+    return null;
+  }
+}
+
+function isUntouchedScaffoldStoryboard(sbPath: string, preHash: string | null): boolean {
+  if (!fs.existsSync(sbPath)) return true;
+  const currentHash = sha256File(sbPath);
+  if (preHash && currentHash && preHash === currentHash) return true;
+
+  try {
+    const sb = JSON.parse(fs.readFileSync(sbPath, "utf8")) as {
+      scenes?: Array<{ heading?: string; narration?: string }>;
+    };
+    const scenes = Array.isArray(sb.scenes) ? sb.scenes : [];
+    const hasPlaceholderContext = scenes.some((s) =>
+      String(s.narration || "").includes(
+        "Đây là phần nội dung chính đầu tiên được tóm tắt từ tài liệu của bạn."
+      )
+    );
+    const hasPlaceholderTitle = scenes.some(
+      (s) => String(s.heading || "").trim() === "CHỦ ĐỀ MỚI"
+    );
+    const hasPlaceholderHook = scenes.some((s) =>
+      String(s.narration || "").includes(
+        "Có thể bạn chưa biết một sự thật cực kỳ thú vị đang chờ chúng ta khám phá hôm nay."
+      )
+    );
+    if (hasPlaceholderContext || (hasPlaceholderTitle && hasPlaceholderHook)) {
+      return true;
+    }
+  } catch {
+    // If invalid JSON, let Step 2 QA/self-fix handle it
+  }
+  return false;
+}
+
+function formatAgyFailure(code: number | null, meta: AgyExitMeta): string | null {
+  if (meta.permissionDenied) {
+    return `Antigravity bị chặn quyền công cụ trong chế độ tự động (${meta.permissionDenied}). Nếu bạn dùng tệp nằm ngoài thư mục xưởng, hãy kiểm tra lại đường dẫn tệp có tồn tại và đúng định dạng hỗ trợ (.docx, .pdf, .md, .txt, .pptx, .xlsx).`;
+  }
+  if (meta.noOutputDetected) {
+    return `Antigravity kết thúc mà không tạo ra nội dung (${meta.errorMessages[0] || "no output produced"}).`;
+  }
+  if (code !== 0) {
+    return `Antigravity CLI kết thúc với mã lỗi ${code}${meta.errorMessages[0] ? `: ${meta.errorMessages[0]}` : ""}.`;
+  }
+  return null;
+}
 
 export class JobManager {
   private jobs = new Map<string, StudioJob>();
@@ -466,6 +522,30 @@ export class JobManager {
     });
   }
 
+  private logIngestedDocuments(
+    job: StudioJob,
+    docs?: IngestedDocument[],
+    warnings?: string[]
+  ) {
+    if (docs && docs.length > 0) {
+      for (const d of docs) {
+        const metaStr =
+          d.charCount > 0
+            ? `${d.charCount.toLocaleString("en-US")} ký tự · ${d.extractor}${d.truncatedInPrompt ? " · rút gọn trong prompt, bản đầy đủ trong workspace" : ""}`
+            : d.extractor;
+        this.appendLog(
+          job,
+          `[Tài liệu] Đã đọc "${d.fileName}" (${metaStr}) -> ${d.workspaceRelPath}\n`
+        );
+      }
+    }
+    if (warnings && warnings.length > 0) {
+      for (const w of warnings) {
+        this.appendLog(job, `[Tài liệu] Lưu ý: ${w}\n`);
+      }
+    }
+  }
+
   /**
    * Helper: runs a single headless Antigravity CLI turn (file-edit only) and awaits exit.
    */
@@ -473,7 +553,7 @@ export class JobManager {
     job: StudioJob,
     prompt: string,
     model?: string
-  ): Promise<{ code: number; output: string }> {
+  ): Promise<{ code: number; output: string; meta: AgyExitMeta }> {
     return new Promise((resolve) => {
       let captured = "";
       const child = spawnAgyPrompt({
@@ -486,9 +566,9 @@ export class JobManager {
           this.appendLog(job, chunk);
         },
         onEvent: (ev) => this.upsertEvent(job, ev),
-        onExit: (code) => {
+        onExit: (code, meta) => {
           this.procs.delete(job.id);
-          resolve({ code: code ?? 1, output: captured });
+          resolve({ code: code ?? 1, output: captured, meta });
         },
       });
       this.procs.set(job.id, child);
@@ -514,6 +594,8 @@ export class JobManager {
     ttsOffline?: boolean;
     displaySettings?: VideoDisplaySettingsPatch;
     stagedMedia?: Array<{ stagedPath: string; targetRelPath: string }>;
+    ingestedDocs?: IngestedDocument[];
+    docWarnings?: string[];
   }): Promise<StudioJob> {
     if (params.engine === "antigravity-desktop") {
       return this.startAntigravityJob({
@@ -542,9 +624,12 @@ export class JobManager {
       const slug = params.slug;
       const projectDir = path.join(this.config.paths.projectsDir, slug);
       const sbPath = path.join(projectDir, "storyboard.json");
+      const wasFreshlyScaffolded = !fs.existsSync(sbPath);
+
+      this.logIngestedDocuments(job, params.ingestedDocs, params.docWarnings);
 
       // Step 0: Scaffold project directory if it doesn't exist yet
-      if (!fs.existsSync(sbPath)) {
+      if (wasFreshlyScaffolded) {
         this.appendLog(job, `[Bước 1/5] Khởi tạo khung dự án "${slug}"...\n`);
         const scaf = await this.runNpmStep(job, "video:new", [slug]);
         if (isCancelled()) return;
@@ -569,6 +654,18 @@ export class JobManager {
         );
       }
 
+      const preSbHash = sha256File(sbPath);
+      const cleanupUntouchedScaffold = () => {
+        if (!wasFreshlyScaffolded) return;
+        if (!isUntouchedScaffoldStoryboard(sbPath, preSbHash)) return;
+        try {
+          fs.rmSync(projectDir, { recursive: true, force: true });
+          ensureActiveProjectFiles(this.config);
+        } catch {
+          // ignore cleanup failure
+        }
+      };
+
       // Step 1: Antigravity authors storyboard.json & illustrations.tsx (file-only, zero shell permission errors!)
       this.appendLog(
         job,
@@ -576,8 +673,29 @@ export class JobManager {
       );
       const gen = await this.runAgyTurn(job, params.prompt, params.model);
       if (isCancelled()) return;
-      if (gen.code !== 0) {
-        throw new Error(`Antigravity CLI kết thúc với mã lỗi ${gen.code}.`);
+
+      const agyFailure = formatAgyFailure(gen.code, gen.meta);
+      if (agyFailure) {
+        cleanupUntouchedScaffold();
+        throw new Error(agyFailure);
+      }
+
+      if (params.kind === "create-video" && isUntouchedScaffoldStoryboard(sbPath, preSbHash)) {
+        cleanupUntouchedScaffold();
+        throw new Error(
+          `Antigravity chưa ghi nội dung kịch bản mới vào projects/${slug}/storyboard.json (vẫn là khung mẫu mặc định). Đã dừng tiến trình để tránh render video rỗng — hãy kiểm tra nhật ký ở trên.`
+        );
+      }
+
+      if (
+        params.kind === "revise-video" &&
+        preSbHash &&
+        sha256File(sbPath) === preSbHash &&
+        gen.meta.wroteFiles.length === 0
+      ) {
+        throw new Error(
+          `Antigravity chưa cập nhật tệp nào cho dự án "${slug}". Đã dừng tiến trình để tránh render lại bản cũ — xem nhật ký ở trên.`
+        );
       }
 
       // Enforce user's explicit display settings deterministically onto storyboard.json
@@ -620,8 +738,9 @@ export class JobManager {
 
         const fixTurn = await this.runAgyTurn(job, fixPrompt, params.model);
         if (isCancelled()) return;
-        if (fixTurn.code !== 0) {
-          throw new Error(`Antigravity không thể tự sửa lỗi (exit ${fixTurn.code}).`);
+        const fixErr = formatAgyFailure(fixTurn.code, fixTurn.meta);
+        if (fixErr) {
+          throw new Error(`Antigravity không thể tự sửa lỗi: ${fixErr}`);
         }
 
         ensureActiveProjectFiles(this.config, slug);
@@ -794,18 +913,19 @@ export class JobManager {
         mode: "accept-edits",
         onLog: (chunk) => this.appendLog(job, chunk),
         onEvent: (ev) => this.upsertEvent(job, ev),
-        onExit: (code) => {
+        onExit: (code, meta) => {
           this.procs.delete(job.id);
           if (job.status === "cancelled") return;
           job.exitCode = code;
           job.finishedAt = new Date().toISOString();
-          if (code === 0) {
+          const failMsg = formatAgyFailure(code, meta);
+          if (!failMsg) {
             job.status = "done";
             this.appendLog(job, `\n[Antigravity CLI] Hoàn tất thành công (exit 0).\n`);
           } else {
             job.status = "error";
-            job.error = `Antigravity CLI kết thúc với mã lỗi ${code}`;
-            this.appendLog(job, `\n[Antigravity CLI] Thất bại (exit ${code}).\n`);
+            job.error = failMsg;
+            this.appendLog(job, `\n[Antigravity CLI] Thất bại: ${failMsg}\n`);
           }
           this.persist(job);
           this.notify(job);
@@ -988,18 +1108,19 @@ export class JobManager {
         mode: "accept-edits",
         onLog: (chunk) => this.appendLog(job, chunk),
         onEvent: (ev) => this.upsertEvent(job, ev),
-        onExit: (code) => {
+        onExit: (code, meta) => {
           this.procs.delete(job.id);
           if (job.status === "cancelled") return;
           job.exitCode = code;
           job.finishedAt = new Date().toISOString();
-          if (code === 0) {
+          const failMsg = formatAgyFailure(code, meta);
+          if (!failMsg) {
             job.status = "done";
             this.appendLog(job, `\n[Antigravity CLI] Hoàn tất tạo mẫu phong cách (exit 0).\n`);
           } else {
             job.status = "error";
-            job.error = `Antigravity CLI kết thúc với mã lỗi ${code}`;
-            this.appendLog(job, `\n[Antigravity CLI] Thất bại (exit ${code}).\n`);
+            job.error = failMsg;
+            this.appendLog(job, `\n[Antigravity CLI] Thất bại: ${failMsg}\n`);
           }
           this.persist(job);
           this.notify(job);
@@ -1070,6 +1191,8 @@ export class JobManager {
     prompt: string;
     engine: AntigravityEngine;
     model?: string;
+    ingestedDocs?: IngestedDocument[];
+    docWarnings?: string[];
   }): Promise<StudioJob> {
     if (params.engine === "antigravity-desktop") {
       return this.startAntigravityJob({
@@ -1092,14 +1215,16 @@ export class JobManager {
     });
 
     const runAsync = async () => {
+      this.logIngestedDocuments(job, params.ingestedDocs, params.docWarnings);
       this.appendLog(
         job,
         `[Xưởng Slide] Antigravity (${params.model && params.model !== "default" ? params.model : "mặc định"}) đang biên soạn deck.json cho "${params.slug}"...\n\n`
       );
       const turn = await this.runAgyTurn(job, params.prompt, params.model);
       if ((job.status as JobStatus) === "cancelled") return;
-      if (turn.code !== 0) {
-        throw new Error(`Antigravity CLI kết thúc với mã lỗi ${turn.code}.`);
+      const failMsg = formatAgyFailure(turn.code, turn.meta);
+      if (failMsg) {
+        throw new Error(failMsg);
       }
 
       const stepKey = `compile-slide-${Date.now()}`;
@@ -1162,6 +1287,8 @@ export class JobManager {
     existingCreatedAt?: string;
     engine: AntigravityEngine;
     model?: string;
+    ingestedDocs?: IngestedDocument[];
+    docWarnings?: string[];
   }): Promise<StudioJob> {
     const imagesDir = getImagesDir(this.config);
     const absHtmlPath = path.join(imagesDir, `${params.posterId}.html`);
@@ -1179,6 +1306,7 @@ export class JobManager {
     });
 
     const runAsync = async () => {
+      this.logIngestedDocuments(job, params.ingestedDocs, params.docWarnings);
       // Phase 1: Resolve logos & generate real QR codes
       const assetStep = `poster-assets-${Date.now()}`;
       this.upsertEvent(job, {
@@ -1300,8 +1428,9 @@ export class JobManager {
         );
         const turn = await this.runAgyTurn(job, agyPrompt, params.model);
         if ((job.status as JobStatus) === "cancelled") return;
-        if (turn.code !== 0) {
-          throw new Error(`Antigravity CLI kết thúc với mã lỗi ${turn.code}.`);
+        const failMsg = formatAgyFailure(turn.code, turn.meta);
+        if (failMsg) {
+          throw new Error(failMsg);
         }
       }
 

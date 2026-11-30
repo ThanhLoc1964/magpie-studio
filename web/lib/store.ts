@@ -15,6 +15,12 @@ import {
 import { getProjectPaths } from "../../scripts/lib/project-io";
 import { lintProject, type LintReport } from "../../scripts/lib/storyboard-lint";
 import type { ResolvedStudioConfig } from "../../scripts/lib/studio-config";
+import {
+  deriveCleanTopicForSlug,
+  ingestReferencedDocuments,
+  resolveWorkspaceDocStagingDir,
+  type IngestedDocument,
+} from "./doc-ingest";
 
 export interface StyleGuideItem {
   id: string;
@@ -615,11 +621,58 @@ function formatDurationVietnamese(sec: number): string {
 
 export function buildCreateVideoPrompt(
   config: ResolvedStudioConfig,
-  input: CreateVideoPromptInput & { authorFilesOnly?: boolean }
-): { slug: string; durationSec: number; prompt: string } {
+  input: CreateVideoPromptInput & {
+    authorFilesOnly?: boolean;
+    docStagingDir?: string;
+    strictDocuments?: boolean;
+  }
+): {
+  slug: string;
+  durationSec: number;
+  prompt: string;
+  ingestedDocs: IngestedDocument[];
+  docWarnings: string[];
+} {
   const slug = input.slug?.trim()
     ? assertSafeId(slugifyVietnamese(input.slug), "Slug")
-    : slugifyVietnamese(input.topic);
+    : slugifyVietnamese(deriveCleanTopicForSlug(input.topic));
+
+  const docStagingDir =
+    input.docStagingDir ||
+    resolveWorkspaceDocStagingDir(
+      config,
+      path.join(config.paths.cacheDir, "doc-sources", slug),
+      slug
+    );
+
+  const topicIngest = ingestReferencedDocuments(config, input.topic.trim(), {
+    stagingDir: docStagingDir,
+    strict: Boolean(input.strictDocuments),
+  });
+  const notesIngest = input.notes?.trim()
+    ? ingestReferencedDocuments(config, input.notes.trim(), {
+        stagingDir: docStagingDir,
+        strict: Boolean(input.strictDocuments),
+      })
+    : null;
+
+  const ingestedDocs: IngestedDocument[] = [...topicIngest.documents];
+  const seenDocPaths = new Set(ingestedDocs.map((d) => d.originalPath.toLowerCase()));
+  if (notesIngest) {
+    for (const d of notesIngest.documents) {
+      if (!seenDocPaths.has(d.originalPath.toLowerCase())) {
+        seenDocPaths.add(d.originalPath.toLowerCase());
+        ingestedDocs.push(d);
+      }
+    }
+  }
+  const docWarnings = [
+    ...topicIngest.warnings,
+    ...(notesIngest?.warnings || []),
+  ];
+
+  const cleanTopic = topicIngest.sanitizedText;
+  const cleanNotes = notesIngest?.sanitizedText || "Không có ghi chú thêm.";
 
   const style = input.styleId
     ? listStyles(config).find((s) => s.id === input.styleId)
@@ -634,15 +687,15 @@ export function buildCreateVideoPrompt(
   const voice = input.voice || style?.defaultVoice || tpl?.recommendedVoice || config.tts.defaultVoice;
   const bgm = input.bgmPreset || style?.bgmPreset || tpl?.recommendedBgm || "lofi-warm";
   const audience = input.audience?.trim() || "Người xem Việt Nam trên TikTok / YouTube Shorts";
-  const notes = input.notes?.trim() || "Không có ghi chú thêm.";
+  const notes = cleanNotes;
 
   const renderedTemplate = tpl?.promptTemplate
     ? tpl.promptTemplate
-        .replace(/\{\{topic\}\}/g, input.topic.trim())
+        .replace(/\{\{topic\}\}/g, cleanTopic)
         .replace(/\{\{duration\}\}/g, String(duration))
         .replace(/\{\{audience\}\}/g, audience)
         .replace(/\{\{notes\}\}/g, notes)
-    : `Tạo video kiến thức hoạt hình 2D thời lượng khoảng ${durationLabel} về chủ đề:\n${input.topic.trim()}\nĐối tượng: ${audience}\nGhi chú: ${notes}`;
+    : `Tạo video kiến thức hoạt hình 2D thời lượng khoảng ${durationLabel} về chủ đề:\n${cleanTopic}\nĐối tượng: ${audience}\nGhi chú: ${notes}`;
 
   const showProgressBar = input.showProgressBar ?? config.branding.showProgressBar;
   const showChannelBadge = input.showChannelBadge ?? config.branding.showChannelBadge;
@@ -778,32 +831,74 @@ export function buildCreateVideoPrompt(
     );
   }
 
-  return { slug, durationSec: duration, prompt: lines.join("\n") };
+  const docContextBlocks = [
+    topicIngest.promptContextBlock,
+    notesIngest && notesIngest.documents.some((d) => !topicIngest.documents.some((td) => td.originalPath.toLowerCase() === d.originalPath.toLowerCase()))
+      ? notesIngest.promptContextBlock
+      : "",
+  ].filter(Boolean);
+
+  if (docContextBlocks.length > 0) {
+    lines.push(``, ...docContextBlocks);
+  }
+
+  return {
+    slug,
+    durationSec: duration,
+    prompt: lines.join("\n"),
+    ingestedDocs,
+    docWarnings,
+  };
 }
 
 export function buildReviseVideoPrompt(params: {
+  config?: ResolvedStudioConfig;
   slug: string;
   instruction: string;
   ttsOffline?: boolean;
   authorFilesOnly?: boolean;
-}): string {
+  strictDocuments?: boolean;
+}): { prompt: string; ingestedDocs: IngestedDocument[]; docWarnings: string[] } {
   const slug = assertSafeId(params.slug, "Slug");
+  let instruction = params.instruction.trim();
+  let docBlock = "";
+  let ingestedDocs: IngestedDocument[] = [];
+  let docWarnings: string[] = [];
+
+  if (params.config) {
+    const stagingDir = resolveWorkspaceDocStagingDir(
+      params.config,
+      path.join(params.config.paths.projectsDir, slug, "sources"),
+      slug
+    );
+    const ingest = ingestReferencedDocuments(params.config, instruction, {
+      stagingDir,
+      strict: Boolean(params.strictDocuments),
+    });
+    instruction = ingest.sanitizedText;
+    docBlock = ingest.promptContextBlock;
+    ingestedDocs = ingest.documents;
+    docWarnings = ingest.warnings;
+  }
+
   if (params.authorFilesOnly) {
-    return [
+    const lines = [
       `Hãy chỉnh sửa dự án video hiện có \`${slug}\` theo yêu cầu sau của người dùng:`,
       ``,
-      `> ${params.instruction.trim()}`,
+      `> ${instruction}`,
       ``,
       `## Phạm vi thực thi (Chế độ Hybrid — KHÔNG chạy lệnh terminal)`,
       `1. Đọc \`projects/${slug}/storyboard.json\` và \`projects/${slug}/illustrations.tsx\`.`,
       `2. Sửa chính xác 2 file trên theo yêu cầu người dùng (nội dung, giọng đọc, phong cách, minh họa SVG, hoặc nhạc nền).`,
       `3. **TUYỆT ĐỐI KHÔNG chạy lệnh terminal/shell** — hệ thống Studio sẽ tự chạy \`typecheck\`, \`video:check\`, \`video:tts\`, \`video:stills\` và \`video:render\` ngay sau khi bạn lưu xong file.`,
-    ].join("\n");
+    ];
+    if (docBlock) lines.push(``, docBlock);
+    return { prompt: lines.join("\n"), ingestedDocs, docWarnings };
   }
-  return [
+  const lines = [
     `Hãy chỉnh sửa dự án video hiện có \`${slug}\` theo yêu cầu sau của người dùng:`,
     ``,
-    `> ${params.instruction.trim()}`,
+    `> ${instruction}`,
     ``,
     `## Quy trình thực hiện`,
     `1. Đọc \`projects/${slug}/storyboard.json\` và \`projects/${slug}/illustrations.tsx\`.`,
@@ -811,5 +906,7 @@ export function buildReviseVideoPrompt(params: {
     `3. Chạy \`npm run typecheck\` và \`npm run video:check -- ${slug}\`.`,
     `4. Nếu lời đọc hoặc giọng có thay đổi, chạy lại \`npm run video:tts -- ${slug}${params.ttsOffline ? " --offline" : ""}\`.`,
     `5. Chạy \`npm run video:stills -- ${slug}\` kiểm tra \`preview-sheet.jpg\`, sau đó render lại \`npm run video:render -- ${slug}\` (hoặc dùng \`npm run video:audio -- ${slug}\` nếu chỉ đổi nhạc/SFX).`,
-  ].join("\n");
+  ];
+  if (docBlock) lines.push(``, docBlock);
+  return { prompt: lines.join("\n"), ingestedDocs, docWarnings };
 }

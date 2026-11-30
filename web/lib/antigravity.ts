@@ -256,14 +256,23 @@ export interface AgentStreamEvent {
   time: string;
 }
 
+export interface AgyExitMeta {
+  permissionDenied: string | null;
+  noOutputDetected: boolean;
+  errorMessages: string[];
+  wroteFiles: string[];
+  toolErrors: string[];
+}
+
 export interface SpawnAgyOptions {
   prompt: string;
   cwd: string;
   model?: string;
   mode?: "auto" | "accept-edits" | "plan";
+  addDirs?: string[];
   onLog: (chunk: string) => void;
   onEvent?: (ev: AgentStreamEvent) => void;
-  onExit: (code: number | null) => void;
+  onExit: (code: number | null, meta: AgyExitMeta) => void;
 }
 
 function shortWorkspacePath(raw: unknown, cwd: string): string {
@@ -371,6 +380,14 @@ export function spawnAgyPrompt(options: SpawnAgyOptions): ChildProcess {
     "stream-json",
   ];
 
+  if (options.addDirs && options.addDirs.length > 0) {
+    for (const dir of options.addDirs) {
+      if (dir && fs.existsSync(dir)) {
+        args.push("--add-dir", dir);
+      }
+    }
+  }
+
   if (options.model && options.model !== "default") {
     args.push("--model", options.model);
   }
@@ -391,8 +408,49 @@ export function spawnAgyPrompt(options: SpawnAgyOptions): ChildProcess {
   });
 
   let stdoutBuf = "";
+  let stderrBuf = "";
   let inResponseStream = false;
+  let exitEmitted = false;
   const responseAccum = new Map<number, string>();
+  const meta: AgyExitMeta = {
+    permissionDenied: null,
+    noOutputDetected: false,
+    errorMessages: [],
+    wroteFiles: [],
+    toolErrors: [],
+  };
+
+  const inspectDiagnosticLine = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    const isPermDenied =
+      /permission that headless mode cannot prompt for/i.test(trimmed) ||
+      /auto-denied/i.test(trimmed) ||
+      /required the "[^"]+" permission/i.test(trimmed);
+    const isNoOutput = /jetski:\s*no output produced/i.test(trimmed);
+
+    if (isPermDenied || isNoOutput) {
+      if (isPermDenied && !meta.permissionDenied) {
+        meta.permissionDenied = trimmed;
+      }
+      if (isNoOutput) {
+        meta.noOutputDetected = true;
+      }
+      if (!meta.errorMessages.includes(trimmed)) {
+        meta.errorMessages.push(trimmed);
+      }
+      options.onEvent?.({
+        stepKey: `agy-perm-err-${Date.now()}`,
+        kind: "error",
+        state: "error",
+        title: isPermDenied
+          ? "Công cụ bị từ chối quyền trong chế độ tự động"
+          : "Antigravity không tạo ra kết quả",
+        detail: trimmed,
+        time: new Date().toISOString(),
+      });
+    }
+  };
 
   const handleJsonLine = (rawLine: string) => {
     const line = rawLine.trim();
@@ -403,6 +461,7 @@ export function spawnAgyPrompt(options: SpawnAgyOptions): ChildProcess {
       msg = JSON.parse(line) as Record<string, unknown>;
     } catch {
       // Plain text fallback line
+      inspectDiagnosticLine(line);
       options.onLog(line + "\n");
       return;
     }
@@ -431,7 +490,11 @@ export function spawnAgyPrompt(options: SpawnAgyOptions): ChildProcess {
       const stepType = String(su.step_type || "");
       const stateRaw = String(su.state || "ACTIVE").toUpperCase();
       const state: "active" | "done" | "error" =
-        stateRaw === "DONE" ? "done" : stateRaw === "ERROR" || stateRaw === "FAILED" ? "error" : "active";
+        stateRaw === "DONE"
+          ? "done"
+          : stateRaw === "ERROR" || stateRaw === "FAILED" || stateRaw === "CANCELLED"
+            ? "error"
+            : "active";
       const dur = typeof su.duration_seconds === "number" ? Number(su.duration_seconds.toFixed(2)) : undefined;
       const usage = su.usage as { total_tokens?: number; thinking_tokens?: number } | undefined;
       const stepKey = `agy-${String(su.conversation_id || "s")}-${stepIdx}`;
@@ -443,14 +506,34 @@ export function spawnAgyPrompt(options: SpawnAgyOptions): ChildProcess {
         }
         const toolInfo = (su.tool_info as Record<string, unknown>) || {};
         const toolName = String(su.tool_name || toolInfo.name || "tool");
+        const lowerTool = toolName.toLowerCase();
         const params = toolInfo.parameters as Record<string, unknown> | undefined;
         const sum = summarizeToolStep(toolName, params, toolInfo.output, options.cwd);
 
         if (state === "active") {
           options.onLog(`  ▸ ${sum.title}...\n`);
         } else {
+          const icon = state === "error" ? "✗" : "✓";
           const extra = [sum.detail, dur !== undefined ? `${dur}s` : null].filter(Boolean).join(" · ");
-          options.onLog(`  ✓ ${sum.title}${extra ? ` (${extra})` : ""}\n`);
+          options.onLog(`  ${icon} ${sum.title}${extra ? ` (${extra})` : ""}\n`);
+          if (state === "error") {
+            meta.toolErrors.push(`${sum.title}${sum.detail ? `: ${sum.detail}` : ""}`);
+          } else if (
+            [
+              "write_file",
+              "write_to_file",
+              "edit_file",
+              "replace_file_content",
+              "multi_replace_file_content",
+            ].includes(lowerTool)
+          ) {
+            const target =
+              params?.Path ?? params?.path ?? params?.TargetFile ?? params?.AbsolutePath ?? "";
+            const rel = shortWorkspacePath(target, options.cwd);
+            if (rel && !meta.wroteFiles.includes(rel)) {
+              meta.wroteFiles.push(rel);
+            }
+          }
         }
 
         options.onEvent?.({
@@ -534,6 +617,10 @@ export function spawnAgyPrompt(options: SpawnAgyOptions): ChildProcess {
 
     if (evType === "error") {
       const errMsg = String(msg.error || msg.message || line);
+      if (!meta.errorMessages.includes(errMsg)) {
+        meta.errorMessages.push(errMsg);
+      }
+      inspectDiagnosticLine(errMsg);
       options.onLog(`\n[ERROR] ${errMsg}\n`);
       options.onEvent?.({
         stepKey: `agy-err-${Date.now()}`,
@@ -544,6 +631,12 @@ export function spawnAgyPrompt(options: SpawnAgyOptions): ChildProcess {
         time: now,
       });
     }
+  };
+
+  const emitExitOnce = (code: number | null) => {
+    if (exitEmitted) return;
+    exitEmitted = true;
+    options.onExit(code, meta);
   };
 
   child.stdout?.on("data", (buf: Buffer) => {
@@ -558,11 +651,18 @@ export function spawnAgyPrompt(options: SpawnAgyOptions): ChildProcess {
   child.stderr?.on("data", (buf: Buffer) => {
     const text = buf.toString("utf8");
     options.onLog(text);
+    stderrBuf += text;
+    const lines = stderrBuf.split(/\r?\n/);
+    stderrBuf = lines.pop() ?? "";
+    for (const line of lines) {
+      inspectDiagnosticLine(line);
+    }
   });
 
   child.on("error", (err) => {
+    meta.errorMessages.push(err.message);
     options.onLog(`\n[ERROR] Không thể chạy agy: ${err.message}\n`);
-    options.onExit(1);
+    emitExitOnce(1);
   });
 
   child.on("close", (code) => {
@@ -570,7 +670,11 @@ export function spawnAgyPrompt(options: SpawnAgyOptions): ChildProcess {
       handleJsonLine(stdoutBuf);
       stdoutBuf = "";
     }
-    options.onExit(code);
+    if (stderrBuf.trim()) {
+      inspectDiagnosticLine(stderrBuf);
+      stderrBuf = "";
+    }
+    emitExitOnce(code);
   });
 
   return child;

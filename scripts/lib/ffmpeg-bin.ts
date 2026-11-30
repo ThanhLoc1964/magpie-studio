@@ -138,8 +138,11 @@ export function extractSilentVideo(
 /**
  * Builds a single contact sheet JPG (grid of all rendered scene stills)
  * so AI or humans can visually QA the entire video in one glance.
- * Uses Pillow in workspace `.venv` first (works even with Remotion's slim ffmpeg),
- * falling back to system ffmpeg `tile` filter if available.
+ * Fallback order:
+ * 1. Pillow via workspace `.venv` Python (`scripts/python/make_contact_sheet.py`)
+ * 2. Pillow via system Python (`python` / `python3`)
+ * 3. Built-in Windows PowerShell `System.Drawing` (zero dependencies on Windows!)
+ * 4. System `ffmpeg` on PATH with `tile` filter (avoiding Remotion's slim ffmpeg that lacks `tile`)
  */
 export function buildContactSheet(
   imagePaths: string[],
@@ -158,7 +161,6 @@ export function buildContactSheet(
   const tileWidth = options.tileWidth ?? 360;
   fs.mkdirSync(path.dirname(outputJpg), { recursive: true });
 
-  // 1. Prefer Pillow via workspace `.venv` (fast, crisp, numbered badges, works offline)
   const venvPy = path.join(
     root,
     ".venv",
@@ -166,34 +168,137 @@ export function buildContactSheet(
     process.platform === "win32" ? "python.exe" : "python"
   );
   const pyScript = path.join(root, "scripts", "python", "make_contact_sheet.py");
+  const tmpManifest = `${outputJpg}.manifest.json`;
 
-  if (fs.existsSync(venvPy) && fs.existsSync(pyScript)) {
-    const tmpManifest = `${outputJpg}.manifest.json`;
+  const writeManifest = () => {
     fs.writeFileSync(
       tmpManifest,
       JSON.stringify({ images: existing, output: outputJpg, cols, tileWidth }),
       "utf8"
     );
+  };
+
+  const cleanupManifest = () => {
     try {
-      execFileSync(venvPy, [pyScript, "--manifest", tmpManifest], {
-        encoding: "utf8",
-        timeout: 60_000,
-        env: { ...process.env, PYTHONUTF8: "1" },
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      if (fs.existsSync(outputJpg)) {
-        return outputJpg;
+      fs.rmSync(tmpManifest, { force: true });
+    } catch {
+      // ignore
+    }
+  };
+
+  // 1 & 2. Prefer Pillow via workspace `.venv` Python, then system Python
+  if (fs.existsSync(pyScript)) {
+    const pyCandidates = [
+      ...(fs.existsSync(venvPy) ? [venvPy] : []),
+      ...(process.platform === "win32" ? ["python", "python3"] : ["python3", "python"]),
+    ];
+    writeManifest();
+    try {
+      for (const pyBin of pyCandidates) {
+        try {
+          execFileSync(pyBin, [pyScript, "--manifest", tmpManifest], {
+            encoding: "utf8",
+            timeout: 60_000,
+            windowsHide: true,
+            env: { ...process.env, PYTHONUTF8: "1" },
+            stdio: ["ignore", "pipe", "pipe"],
+          });
+          if (fs.existsSync(outputJpg)) {
+            return outputJpg;
+          }
+        } catch {
+          // try next python / fallback
+        }
       }
     } finally {
-      try {
-        fs.rmSync(tmpManifest, { force: true });
-      } catch {
-        // ignore
-      }
+      cleanupManifest();
     }
   }
 
-  // 2. Fallback to system ffmpeg `tile` filter
+  // 3. Windows built-in PowerShell System.Drawing (GDI+) — works out of the box with zero installs
+  if (process.platform === "win32") {
+    writeManifest();
+    const psScript = [
+      "$ErrorActionPreference = 'Stop'",
+      "Add-Type -AssemblyName System.Drawing",
+      "$raw = [System.IO.File]::ReadAllText($env:CONTACT_SHEET_MANIFEST, [System.Text.Encoding]::UTF8)",
+      "$cfg = ConvertFrom-Json $raw",
+      "$imgs = @($cfg.images | Where-Object { Test-Path $_ })",
+      "if ($imgs.Count -eq 0) { exit 1 }",
+      "$cols = [Math]::Max(1, [int]$cfg.cols)",
+      "$tileW = [Math]::Max(80, [int]$cfg.tileWidth)",
+      "$pad = 10; $margin = 14",
+      "$loaded = New-Object System.Collections.ArrayList",
+      "$tileH = 0",
+      "try {",
+      "  for ($i = 0; $i -lt $imgs.Count; $i++) {",
+      "    $src = [System.Drawing.Image]::FromFile($imgs[$i])",
+      "    try {",
+      "      $sh = [Math]::Max(1, [int][Math]::Round($src.Height * ($tileW / [double][Math]::Max(1, $src.Width))))",
+      "      $bmp = New-Object System.Drawing.Bitmap($tileW, $sh)",
+      "      $g = [System.Drawing.Graphics]::FromImage($bmp)",
+      "      $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic",
+      "      $g.DrawImage($src, 0, 0, $tileW, $sh)",
+      "      $g.Dispose()",
+      "      if ($sh -gt $tileH) { $tileH = $sh }",
+      "      [void]$loaded.Add($bmp)",
+      "    } finally { $src.Dispose() }",
+      "  }",
+      "  $rows = [int][Math]::Ceiling($loaded.Count / [double]$cols)",
+      "  $sheetW = $margin * 2 + $cols * $tileW + ($cols - 1) * $pad",
+      "  $sheetH = $margin * 2 + $rows * $tileH + ($rows - 1) * $pad",
+      "  $sheet = New-Object System.Drawing.Bitmap($sheetW, $sheetH)",
+      "  $sg = [System.Drawing.Graphics]::FromImage($sheet)",
+      "  $sg.Clear([System.Drawing.Color]::FromArgb(18, 21, 28))",
+      "  $badgeBg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(220, 11, 13, 17))",
+      "  $badgeFg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(245, 158, 11))",
+      "  $font = New-Object System.Drawing.Font('Consolas', 10, [System.Drawing.FontStyle]::Bold)",
+      "  try {",
+      "    for ($i = 0; $i -lt $loaded.Count; $i++) {",
+      "      $r = [int][Math]::Floor($i / $cols)",
+      "      $c = $i % $cols",
+      "      $x = $margin + $c * ($tileW + $pad)",
+      "      $y = $margin + $r * ($tileH + $pad)",
+      "      $sg.DrawImage($loaded[$i], $x, $y)",
+      "      $sg.FillRectangle($badgeBg, $x + 6, $y + 6, 36, 20)",
+      "      $label = '#' + ($i + 1).ToString('D2')",
+      "      $sg.DrawString($label, $font, $badgeFg, [float]($x + 9), [float]($y + 8))",
+      "    }",
+      "    $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1",
+      "    $encParams = New-Object System.Drawing.Imaging.EncoderParameters(1)",
+      "    $encParams.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]88)",
+      "    $sheet.Save($cfg.output, $codec, $encParams)",
+      "  } finally {",
+      "    $font.Dispose(); $badgeBg.Dispose(); $badgeFg.Dispose(); $sg.Dispose(); $sheet.Dispose()",
+      "  }",
+      "} finally {",
+      "  foreach ($b in $loaded) { $b.Dispose() }",
+      "}",
+    ].join("\n");
+
+    try {
+      execFileSync(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-Command", psScript],
+        {
+          encoding: "utf8",
+          timeout: 60_000,
+          windowsHide: true,
+          env: { ...process.env, CONTACT_SHEET_MANIFEST: tmpManifest },
+          stdio: ["ignore", "pipe", "pipe"],
+        }
+      );
+      if (fs.existsSync(outputJpg)) {
+        return outputJpg;
+      }
+    } catch {
+      // fall through to system ffmpeg
+    } finally {
+      cleanupManifest();
+    }
+  }
+
+  // 4. Fallback to full system `ffmpeg` on PATH (Remotion's slim ffmpeg lacks `tile`)
   const rows = Math.ceil(existing.length / cols);
   const inputArgs: string[] = [];
   const filterParts: string[] = [];
@@ -209,23 +314,28 @@ export function buildContactSheet(
     `${scaledLabels.join("")}concat=n=${existing.length}:v=1:a=0,tile=layout=${cols}x${rows}:padding=8:margin=12:color=0x18181b[out]`
   );
 
-  runFfmpeg(
-    [
-      "-y",
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      ...inputArgs,
-      "-filter_complex",
-      filterParts.join(";"),
-      "-map",
-      "[out]",
-      "-q:v",
-      "3",
-      outputJpg,
-    ],
-    { workspaceRoot: root }
-  );
+  const ffmpegArgs = [
+    "-y",
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    ...inputArgs,
+    "-filter_complex",
+    filterParts.join(";"),
+    "-map",
+    "[out]",
+    "-q:v",
+    "3",
+    outputJpg,
+  ];
+
+  const systemFfmpeg = process.env.FFMPEG_BIN?.trim() || "ffmpeg";
+  execFileSync(systemFfmpeg, ffmpegArgs, {
+    encoding: "utf8",
+    timeout: 60_000,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 
   return outputJpg;
 }

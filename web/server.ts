@@ -41,6 +41,12 @@ import {
   getAntigravityStatus,
   type AntigravityEngine,
 } from "./lib/antigravity";
+import {
+  deriveCleanTopicForSlug,
+  ingestReferencedDocuments,
+  resolveWorkspaceDocStagingDir,
+  type IngestedDocument,
+} from "./lib/doc-ingest";
 import { JobManager } from "./lib/jobs";
 import {
   assertSafeId,
@@ -1289,12 +1295,42 @@ async function handleApi(
       return true;
     }
     const engine = resolveRequestedEngine(body.engine);
+    const topicText = body.topic?.trim() || "video-moi";
+    const preliminarySlug = body.slug?.trim()
+      ? assertSafeId(slugifyVietnamese(body.slug), "Slug")
+      : slugifyVietnamese(deriveCleanTopicForSlug(topicText));
+    const docStagingDir = resolveWorkspaceDocStagingDir(
+      config,
+      path.join(config.paths.projectsDir, preliminarySlug, "sources"),
+      preliminarySlug
+    );
     const compiled = buildCreateVideoPrompt(config, {
       ...body,
-      topic: body.topic?.trim() || "video-moi",
+      slug: preliminarySlug,
+      topic: topicText,
       authorFilesOnly: engine === "agy-cli",
+      docStagingDir,
+      strictDocuments: true,
     });
-    const finalPrompt = body.customPrompt?.trim() || compiled.prompt;
+
+    let finalPrompt = compiled.prompt;
+    let ingestedDocs: IngestedDocument[] = compiled.ingestedDocs;
+    let docWarnings: string[] = compiled.docWarnings;
+
+    if (body.customPrompt?.trim()) {
+      const customIngest = ingestReferencedDocuments(config, body.customPrompt.trim(), {
+        stagingDir: docStagingDir,
+        strict: true,
+      });
+      finalPrompt = customIngest.promptContextBlock
+        ? `${customIngest.sanitizedText}\n\n${customIngest.promptContextBlock}`
+        : customIngest.sanitizedText;
+      if (customIngest.documents.length > 0) {
+        ingestedDocs = customIngest.documents;
+        docWarnings = customIngest.warnings;
+      }
+    }
+
     const stagedDir = path.join(config.paths.tempDir, "staged-media");
     const stagedMedia = Array.isArray(body.attachedMedia)
       ? body.attachedMedia
@@ -1316,6 +1352,8 @@ async function handleApi(
       model: body.model,
       ttsOffline: body.ttsOffline,
       stagedMedia,
+      ingestedDocs,
+      docWarnings,
       displaySettings: {
         showProgressBar: body.showProgressBar ?? config.branding.showProgressBar,
         showChannelBadge: body.showChannelBadge ?? config.branding.showChannelBadge,
@@ -1578,20 +1616,24 @@ async function handleApi(
       return true;
     }
     const engine = resolveRequestedEngine(body.engine);
-    const prompt = buildReviseVideoPrompt({
+    const revised = buildReviseVideoPrompt({
+      config,
       slug,
       instruction: body.instruction,
       ttsOffline: body.ttsOffline,
       authorFilesOnly: engine === "agy-cli",
+      strictDocuments: true,
     });
     const job = await jobManager.startVideoPipelineJob({
       kind: "revise-video",
       title: `Sửa video (${slug}): ${body.instruction.slice(0, 36)}`,
       slug,
-      prompt,
+      prompt: revised.prompt,
       engine,
       model: body.model,
       ttsOffline: body.ttsOffline,
+      ingestedDocs: revised.ingestedDocs,
+      docWarnings: revised.docWarnings,
     });
     sendJson(res, 202, { job });
     return true;
@@ -1655,37 +1697,52 @@ async function handleApi(
       .map((f) => resolveUploadedPosterAsset(config, f))
       .filter((x): x is UploadedPosterAssetRef => Boolean(x));
 
+    const stamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
+    const shortHash = crypto.randomBytes(2).toString("hex");
+    const slugPart = slugifyVietnamese(deriveCleanTopicForSlug(promptText)).slice(0, 26) || "poster";
+    const posterId = `${stamp}-${slugPart}-${shortHash}`;
+    const posterDocStagingDir = resolveWorkspaceDocStagingDir(
+      config,
+      path.join(config.paths.cacheDir, "doc-sources", posterId),
+      posterId
+    );
+    const posterDocIngest = ingestReferencedDocuments(config, promptText, {
+      stagingDir: posterDocStagingDir,
+      strict: true,
+    });
+    const enrichedPosterPrompt = posterDocIngest.promptContextBlock
+      ? `${posterDocIngest.sanitizedText}\n\n${posterDocIngest.promptContextBlock}`
+      : posterDocIngest.sanitizedText;
+
     const usePoster = shouldUsePosterEngine(
-      promptText,
+      enrichedPosterPrompt,
       body.creationMode || "auto",
-      uploadedRefs.length > 0
+      uploadedRefs.length > 0 || posterDocIngest.documents.length > 0
     );
 
     if (usePoster) {
       const engine = resolveRequestedEngine(body.engine);
       const aspect = normalizePosterAspect(body.aspect);
-      const preset = pickPosterStylePreset(body.posterStyle, promptText);
-      const stamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
-      const shortHash = crypto.randomBytes(2).toString("hex");
-      const slugPart = slugifyVietnamese(promptText).slice(0, 26) || "poster";
-      const posterId = `${stamp}-${slugPart}-${shortHash}`;
+      const preset = pickPosterStylePreset(body.posterStyle, enrichedPosterPrompt);
       const shortTitle =
-        promptText
+        deriveCleanTopicForSlug(promptText)
           .split(/\r?\n/)
           .map((l) => l.trim())
-          .find((l) => l.length > 8 && !/^kính\s+gửi/i.test(l)) || promptText;
+          .find((l) => l.length > 8 && !/^kính\s+gửi/i.test(l)) || deriveCleanTopicForSlug(promptText);
 
       const job = await jobManager.startPosterDesignJob({
         kind: "create-poster",
         title: `Thiết kế poster: ${shortTitle.slice(0, 56)}`,
         posterId,
-        userPrompt: promptText,
+        userPrompt: enrichedPosterPrompt,
         aspect,
         posterStyle: preset.id,
         negativeNotes: body.negativeNotes,
         uploadedAssets: uploadedRefs,
         engine,
         model: body.model,
+        ingestedDocs: posterDocIngest.documents,
+        docWarnings: posterDocIngest.warnings,
       });
       sendJson(res, 202, { mode: "poster", posterId, job });
       return true;
@@ -1726,18 +1783,32 @@ async function handleApi(
       .filter((x): x is UploadedPosterAssetRef => Boolean(x));
     const engine = resolveRequestedEngine(body.engine);
     const aspect = normalizePosterAspect(existing.aspect);
+    const revDocStagingDir = resolveWorkspaceDocStagingDir(
+      config,
+      path.join(config.paths.cacheDir, "doc-sources", `rev-${id}`),
+      `rev-${id}`
+    );
+    const revDocIngest = ingestReferencedDocuments(config, body.instruction.trim(), {
+      stagingDir: revDocStagingDir,
+      strict: true,
+    });
+    const revPrompt = revDocIngest.promptContextBlock
+      ? `${revDocIngest.sanitizedText}\n\n${revDocIngest.promptContextBlock}`
+      : revDocIngest.sanitizedText;
 
     const job = await jobManager.startPosterDesignJob({
       kind: "revise-poster",
       title: `Sửa poster: ${existing.title.slice(0, 48)}`,
       posterId: id,
-      userPrompt: body.instruction.trim(),
+      userPrompt: revPrompt,
       aspect,
       posterStyle: existing.artStyle || "institutional",
       uploadedAssets: uploadedRefs,
       existingCreatedAt: existing.createdAt,
       engine,
       model: body.model,
+      ingestedDocs: revDocIngest.documents,
+      docWarnings: revDocIngest.warnings,
     });
     sendJson(res, 202, { mode: "poster", posterId: id, job });
     return true;
@@ -1774,7 +1845,7 @@ async function handleApi(
       return true;
     }
     const engine = resolveRequestedEngine(body.engine);
-    const compiled = buildCreateSlidePrompt(config, body);
+    const compiled = buildCreateSlidePrompt(config, { ...body, strictDocuments: true });
     const job = await jobManager.startSlideDeckJob({
       kind: "create-slide",
       title: `Tạo slide: ${compiled.slug}`,
@@ -1782,6 +1853,8 @@ async function handleApi(
       prompt: compiled.prompt,
       engine,
       model: body.model,
+      ingestedDocs: compiled.ingestedDocs,
+      docWarnings: compiled.docWarnings,
     });
     sendJson(res, 202, { job, slug: compiled.slug });
     return true;
@@ -1800,7 +1873,7 @@ async function handleApi(
       return true;
     }
     const engine = resolveRequestedEngine(body.engine);
-    const compiled = buildReviseSlidePrompt(config, slug, body.instruction);
+    const compiled = buildReviseSlidePrompt(config, slug, body.instruction, true);
     const job = await jobManager.startSlideDeckJob({
       kind: "revise-slide",
       title: `Sửa slide (${slug}): ${body.instruction.slice(0, 32)}`,
@@ -1808,6 +1881,8 @@ async function handleApi(
       prompt: compiled.prompt,
       engine,
       model: body.model,
+      ingestedDocs: compiled.ingestedDocs,
+      docWarnings: compiled.docWarnings,
     });
     sendJson(res, 202, { job, slug });
     return true;
