@@ -186,6 +186,7 @@ const state = {
   drawerTab: "trace",
   selectedVideoMode: "2d-svg",
   attachedMedia: [],
+  attachedDocs: { video: [], image: [], slide: [] },
   mediaSettings: null,
   currentVideoStoryboard: null,
   uploadTargetSceneId: null,
@@ -1454,14 +1455,16 @@ function renderLivePreviewMockup() {
 
   const titleEl = $("mockup-title");
   titleEl.style.fontFamily = font;
+  const firstDocName = state.attachedDocs.video[0]?.filename || "";
+  const effectiveTitle = topic || (firstDocName ? `Tài liệu: ${firstDocName}` : "");
   titleEl.textContent =
-    topic.slice(0, 72) || (style ? style.name : "Nhập ý tưởng video của bạn");
+    effectiveTitle.slice(0, 72) || (style ? style.name : "Nhập ý tưởng video của bạn");
 
   const sub = $("mockup-subtitle");
   sub.style.backgroundColor = "#1F1711";
   sub.style.color = "#FFFFFF";
   sub.classList.toggle("hidden", !showSubtitles);
-  sub.textContent = topic
+  sub.textContent = effectiveTitle
     ? `Giọng ${voice} · ~${durationText} · chuẩn −14 LUFS`
     : "Phụ đề tiếng Việt rõ dấu, nằm gọn vùng an toàn 9:16.";
 
@@ -1604,6 +1607,9 @@ function collectStudioPayload() {
     variant25d: mode === "25d-lottie" ? $("studio-25d-variant")?.value || undefined : undefined,
     mediaLayout,
     attachedMedia: state.attachedMedia.length ? state.attachedMedia : undefined,
+    attachedDocs: state.attachedDocs.video.length
+      ? state.attachedDocs.video.map((d) => ({ id: d.id, filename: d.filename }))
+      : undefined,
     styleId: state.selectedStyleId || undefined,
     contentTemplateId: state.selectedTemplateId || undefined,
     aspect: $("studio-aspect").value,
@@ -1625,8 +1631,8 @@ function collectStudioPayload() {
 
 async function compileStudioPrompt() {
   const payload = collectStudioPayload();
-  if (!payload.topic) {
-    toast("Hãy nhập chủ đề hoặc nội dung video trước.", "err");
+  if (!payload.topic && !state.attachedDocs.video.length) {
+    toast("Hãy nhập chủ đề hoặc đính kèm tệp tài liệu trước.", "err");
     $("studio-topic").focus();
     return null;
   }
@@ -1641,8 +1647,8 @@ async function compileStudioPrompt() {
 async function runCreateVideo() {
   const payload = collectStudioPayload();
   const customPrompt = $("studio-compiled-prompt").value.trim();
-  if (!payload.topic && !customPrompt) {
-    toast("Hãy nhập chủ đề hoặc nội dung video.", "err");
+  if (!payload.topic && !customPrompt && !state.attachedDocs.video.length) {
+    toast("Hãy nhập chủ đề hoặc đính kèm tệp tài liệu (DOCX, PDF, MD…).", "err");
     $("studio-topic").focus();
     return;
   }
@@ -3447,6 +3453,150 @@ function setVideoMode(mode, opts = {}) {
   renderLivePreviewMockup();
 }
 
+function formatAttachedDocMeta(doc) {
+  if (doc.charCount > 0) {
+    if (doc.charCount >= 1000) {
+      return `${(doc.charCount / 1000).toFixed(1)}k ký tự`;
+    }
+    return `${doc.charCount} ký tự`;
+  }
+  if (doc.sizeKb >= 1024) {
+    return `${(doc.sizeKb / 1024).toFixed(1)} MB`;
+  }
+  return `${doc.sizeKb || 1} KB`;
+}
+
+function renderAttachedDocs(medium) {
+  const list = state.attachedDocs[medium] || [];
+  const wrap = $(`${medium}-attached-docs-list`);
+  const btn = $(`btn-attach-${medium}-doc`);
+  const label = $(`btn-attach-${medium}-doc-label`);
+
+  if (btn) btn.classList.toggle("has-files", list.length > 0);
+  if (label) label.textContent = list.length > 0 ? `Đính kèm · ${list.length}` : "Đính kèm";
+
+  if (wrap) {
+    if (!list.length) {
+      wrap.classList.add("hidden");
+      wrap.innerHTML = "";
+    } else {
+      wrap.classList.remove("hidden");
+      wrap.innerHTML = list
+        .map((doc, idx) => {
+          const extBadge = (doc.ext || "").replace(/^\./, "").toUpperCase() || "FILE";
+          const meta = formatAttachedDocMeta(doc);
+          return `
+            <span class="doc-chip" title="${escapeHtml(doc.filename)}${doc.warning ? ` — ${escapeHtml(doc.warning)}` : ""}">
+              <span class="doc-chip-ext">${escapeHtml(extBadge)}</span>
+              <span class="doc-chip-name">${escapeHtml(doc.filename)}</span>
+              <span class="doc-chip-meta">${escapeHtml(meta)}</span>
+              <button type="button" class="doc-chip-rm" data-rm-doc-medium="${medium}" data-rm-doc-idx="${idx}" title="Gỡ tài liệu này" aria-label="Gỡ ${escapeHtml(doc.filename)}">×</button>
+            </span>
+          `;
+        })
+        .join("");
+
+      wrap.querySelectorAll("[data-rm-doc-idx]").forEach((rmBtn) => {
+        rmBtn.addEventListener("click", () => {
+          const m = rmBtn.dataset.rmDocMedium;
+          const i = Number(rmBtn.dataset.rmDocIdx);
+          if (state.attachedDocs[m]) {
+            state.attachedDocs[m].splice(i, 1);
+            renderAttachedDocs(m);
+          }
+        });
+      });
+    }
+  }
+
+  if (medium === "video") renderLivePreviewMockup();
+  else if (medium === "image") renderImageStudio();
+  else if (medium === "slide") renderSlideStudio();
+}
+
+async function uploadAttachedDocFiles(medium, fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const btn = $(`btn-attach-${medium}-doc`);
+  btn?.classList.add("uploading");
+  try {
+    for (const file of files) {
+      try {
+        toast(`Đang tải & đọc "${file.name}"…`);
+        const res = await fetch(agentUrl("/api/documents/upload"), {
+          method: "POST",
+          headers: agentHeaders({
+            "Content-Type": file.type || "application/octet-stream",
+            "X-Filename": encodeURIComponent(file.name),
+          }),
+          body: file,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Không thể đính kèm tệp (${res.status})`);
+        if (data.doc) {
+          state.attachedDocs[medium].push(data.doc);
+          const summary =
+            data.doc.charCount > 0
+              ? `đã trích xuất ${formatAttachedDocMeta(data.doc)}`
+              : `${formatAttachedDocMeta(data.doc)} · sẵn sàng đọc trực tiếp`;
+          toast(`Đã đính kèm "${data.doc.filename}" (${summary}).`, "ok");
+        }
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+  } finally {
+    btn?.classList.remove("uploading");
+    renderAttachedDocs(medium);
+  }
+}
+
+function bindDocComposerUpload(medium, dockId, btnId, inputId) {
+  const dock = $(dockId);
+  const btn = $(btnId);
+  const input = $(inputId);
+
+  btn?.addEventListener("click", () => input?.click());
+  input?.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length) await uploadAttachedDocFiles(medium, files);
+  });
+
+  if (dock) {
+    let dragDepth = 0;
+    const hasFiles = (ev) =>
+      Array.from(ev.dataTransfer?.types || []).includes("Files");
+
+    dock.addEventListener("dragenter", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth++;
+      dock.classList.add("drag-over");
+    });
+    dock.addEventListener("dragover", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      dock.classList.add("drag-over");
+    });
+    dock.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) dock.classList.remove("drag-over");
+    });
+    dock.addEventListener("drop", async (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth = 0;
+      dock.classList.remove("drag-over");
+      const dropped = e.dataTransfer?.files;
+      if (dropped && dropped.length) {
+        await uploadAttachedDocFiles(medium, dropped);
+      }
+    });
+  }
+}
+
 function renderAttachedMediaStrip() {
   const wrap = $("studio-attached-media-list");
   if (!wrap) return;
@@ -4375,7 +4525,7 @@ const IMG_STYLE_LABELS = {
 function detectPosterIntentClient(prompt) {
   if (state.imageCreationMode === "poster") return true;
   if (state.imageCreationMode === "ai-art") return false;
-  if (state.posterAttachedAssets.length > 0) return true;
+  if (state.posterAttachedAssets.length > 0 || state.attachedDocs.image.length > 0) return true;
   const text = (prompt || "").trim();
   if (!text) return true; // default preview highlights Poster & AI Art readiness
   const kw =
@@ -4521,11 +4671,13 @@ function renderImageStudio() {
         <div class="kv-line"><span>Tạo lúc</span><span>${escapeHtml(fmtTime(activeImg.createdAt))}</span></div>
       `;
     } else {
+      const firstImgDoc = state.attachedDocs.image[0]?.filename || "";
       viewer.innerHTML = `
         <div class="artboard-placeholder aspect-${aspect.replace(":", "-")}">
           <div class="placeholder-tag">${escapeHtml(aspect)} · ${isPosterFlow ? "Poster Antigravity 2×" : escapeHtml(styleLabel)}</div>
           <div class="placeholder-title">${escapeHtml(
-            promptText.slice(0, 96) || "Dán nội dung thông báo + link logo/Zalo để thiết kế Poster, hoặc mô tả cảnh để vẽ Tranh AI"
+            (promptText || (firstImgDoc ? `Tài liệu: ${firstImgDoc}` : "")).slice(0, 96) ||
+              "Dán nội dung thông báo + link logo/Zalo, hoặc đính kèm file DOCX/PDF để thiết kế Poster"
           )}</div>
           <div class="placeholder-sub">${
             isPosterFlow
@@ -4568,8 +4720,9 @@ function renderImageStudio() {
 
 async function runGenerateImage() {
   const prompt = ($("img-prompt")?.value || "").trim();
-  if (!prompt) {
-    toast("Hãy nhập nội dung poster hoặc mô tả bức ảnh muốn tạo.", "err");
+  const attachedDocs = state.attachedDocs.image.map((d) => ({ id: d.id, filename: d.filename }));
+  if (!prompt && !attachedDocs.length) {
+    toast("Hãy nhập nội dung poster, mô tả ảnh hoặc đính kèm tệp tài liệu.", "err");
     $("img-prompt")?.focus();
     return;
   }
@@ -4604,6 +4757,7 @@ async function runGenerateImage() {
         provider: $("img-provider")?.value || "auto",
         negativeNotes: ($("img-negative")?.value || "").trim() || undefined,
         attachedAssets: state.posterAttachedAssets.map((a) => a.filename),
+        attachedDocs: attachedDocs.length ? attachedDocs : undefined,
         engine: $("studio-engine")?.value || "agy-cli",
         model: $("studio-model")?.value || "default",
       }),
@@ -4878,8 +5032,10 @@ function renderSlideStudio() {
       $("slide-draft-type").textContent = deckType;
       $("slide-draft-meta").textContent = `${count} slide · ${aspect}`;
       const topicVal = ($("slide-topic")?.value || "").trim();
+      const firstSlideDoc = state.attachedDocs.slide[0]?.filename || "";
       $("slide-draft-title").textContent =
-        topicVal.slice(0, 76) || "Nhập chủ đề bài thuyết trình ở thanh lệnh bên dưới";
+        (topicVal || (firstSlideDoc ? `Tài liệu: ${firstSlideDoc}` : "")).slice(0, 76) ||
+        "Nhập chủ đề bài thuyết trình ở thanh lệnh bên dưới";
     }
 
     if (sorter) {
@@ -4953,8 +5109,9 @@ window.addEventListener("message", (e) => {
 
 async function runCreateSlideDeck() {
   const topic = ($("slide-topic")?.value || "").trim();
-  if (!topic) {
-    toast("Hãy nhập chủ đề bài thuyết trình trước.", "err");
+  const attachedDocs = state.attachedDocs.slide.map((d) => ({ id: d.id, filename: d.filename }));
+  if (!topic && !attachedDocs.length) {
+    toast("Hãy nhập chủ đề hoặc đính kèm tệp tài liệu trước.", "err");
     $("slide-topic")?.focus();
     return;
   }
@@ -4971,6 +5128,7 @@ async function runCreateSlideDeck() {
         styleId: $("slide-style-select")?.value || state.selectedStyleId,
         audience: ($("slide-audience")?.value || "").trim() || undefined,
         notes: ($("slide-notes")?.value || "").trim() || undefined,
+        attachedDocs: attachedDocs.length ? attachedDocs : undefined,
         engine: $("studio-engine").value,
         model: $("studio-model").value,
       }),
@@ -5086,6 +5244,10 @@ $("btn-delete-slide")?.addEventListener("click", async () => {
     toast(err.message, "err");
   }
 });
+
+bindDocComposerUpload("video", "dock-video", "btn-attach-video-doc", "video-doc-upload-input");
+bindDocComposerUpload("image", "dock-image", "btn-attach-image-doc", "image-doc-upload-input");
+bindDocComposerUpload("slide", "dock-slide", "btn-attach-slide-doc", "slide-doc-upload-input");
 
 applyRouteFromLocation({ loadRemote: false, canonicalize: true });
 bootstrap();

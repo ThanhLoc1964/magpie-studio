@@ -20,6 +20,7 @@ import {
   ingestReferencedDocuments,
   resolveWorkspaceDocStagingDir,
   type IngestedDocument,
+  type UploadedDocRef,
 } from "./doc-ingest";
 
 export interface StyleGuideItem {
@@ -559,6 +560,7 @@ export interface CreateVideoPromptInput {
   variant25d?: string;
   mediaLayout?: string;
   attachedMedia?: AttachedMediaItem[];
+  attachedDocs?: UploadedDocRef[];
   styleId?: string;
   contentTemplateId?: string;
   aspect?: string;
@@ -635,7 +637,7 @@ export function buildCreateVideoPrompt(
 } {
   const slug = input.slug?.trim()
     ? assertSafeId(slugifyVietnamese(input.slug), "Slug")
-    : slugifyVietnamese(deriveCleanTopicForSlug(input.topic));
+    : slugifyVietnamese(deriveCleanTopicForSlug(input.topic, input.attachedDocs));
 
   const docStagingDir =
     input.docStagingDir ||
@@ -647,6 +649,7 @@ export function buildCreateVideoPrompt(
 
   const topicIngest = ingestReferencedDocuments(config, input.topic.trim(), {
     stagingDir: docStagingDir,
+    attachedDocs: input.attachedDocs,
     strict: Boolean(input.strictDocuments),
   });
   const notesIngest = input.notes?.trim()
@@ -671,7 +674,11 @@ export function buildCreateVideoPrompt(
     ...(notesIngest?.warnings || []),
   ];
 
-  const cleanTopic = topicIngest.sanitizedText;
+  const cleanTopic =
+    topicIngest.sanitizedText.trim() ||
+    (ingestedDocs.length > 0
+      ? `Tóm tắt và trình bày nội dung chính từ tài liệu đính kèm (${ingestedDocs.map((d) => d.fileName).join(", ")}).`
+      : "Tạo video kiến thức mới");
   const cleanNotes = notesIngest?.sanitizedText || "Không có ghi chú thêm.";
 
   const style = input.styleId

@@ -43,9 +43,13 @@ import {
 } from "./lib/antigravity";
 import {
   deriveCleanTopicForSlug,
+  getUploadedDocsDir,
   ingestReferencedDocuments,
+  isSupportedDocumentExt,
+  probeUploadedDocument,
   resolveWorkspaceDocStagingDir,
   type IngestedDocument,
+  type UploadedDocRef,
 } from "./lib/doc-ingest";
 import { JobManager } from "./lib/jobs";
 import {
@@ -1270,14 +1274,53 @@ async function handleApi(
     return true;
   }
 
+  // ---------------- DOCUMENT UPLOAD & EXTRACTION ----------------
+  if (method === "POST" && p === "/api/documents/upload") {
+    const rawName = decodeURIComponent(String(req.headers["x-filename"] || "document.docx"));
+    const baseName = path.basename(rawName);
+    const ext = path.extname(baseName).toLowerCase();
+    if (!ext || !isSupportedDocumentExt(ext)) {
+      sendJson(res, 400, {
+        error:
+          "Định dạng tài liệu chưa hỗ trợ. Hãy chọn DOCX, PDF, PPTX, XLSX, ODT, MD, TXT, CSV, JSON, HTML, RTF hoặc ảnh PNG/JPG/WebP.",
+      });
+      return true;
+    }
+
+    const id = `${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
+    const safeStem = slugifyVietnamese(path.basename(baseName, ext)).slice(0, 40) || "tai-lieu";
+    const storedName = `${id}-${safeStem}${ext}`;
+    const dest = path.join(getUploadedDocsDir(config), storedName);
+
+    const bytes = await streamUploadToFile(req, dest, 80 * 1024 * 1024);
+    if (bytes < 1) {
+      try { fs.rmSync(dest, { force: true }); } catch {}
+      sendJson(res, 400, { error: "Tệp tài liệu tải lên bị rỗng." });
+      return true;
+    }
+
+    try {
+      const doc = probeUploadedDocument(config, dest, baseName);
+      sendJson(res, 201, { doc });
+    } catch (err) {
+      try { fs.rmSync(dest, { force: true }); } catch {}
+      sendJson(res, 400, { error: (err as Error).message || "Không đọc được tệp tài liệu." });
+    }
+    return true;
+  }
+
   // ---------------- PROMPT COMPILER & VIDEO EXECUTION ----------------
   if (method === "POST" && p === "/api/prompt/compile") {
     const body = await readJsonBody<CreateVideoPromptInput>(req);
-    if (!body.topic?.trim()) {
-      sendJson(res, 400, { error: "Vui lòng nhập chủ đề hoặc nội dung video." });
+    const hasDocs = Array.isArray(body.attachedDocs) && body.attachedDocs.length > 0;
+    if (!body.topic?.trim() && !hasDocs) {
+      sendJson(res, 400, { error: "Vui lòng nhập chủ đề hoặc đính kèm tài liệu nguồn." });
       return true;
     }
-    const compiled = buildCreateVideoPrompt(config, body);
+    const compiled = buildCreateVideoPrompt(config, {
+      ...body,
+      topic: body.topic?.trim() || "",
+    });
     sendJson(res, 200, compiled);
     return true;
   }
@@ -1290,15 +1333,16 @@ async function handleApi(
         model?: string;
       }
     >(req);
-    if (!body.topic?.trim() && !body.customPrompt?.trim()) {
-      sendJson(res, 400, { error: "Vui lòng nhập chủ đề hoặc prompt tạo video." });
+    const hasDocs = Array.isArray(body.attachedDocs) && body.attachedDocs.length > 0;
+    if (!body.topic?.trim() && !body.customPrompt?.trim() && !hasDocs) {
+      sendJson(res, 400, { error: "Vui lòng nhập chủ đề, prompt hoặc đính kèm tệp tài liệu." });
       return true;
     }
     const engine = resolveRequestedEngine(body.engine);
-    const topicText = body.topic?.trim() || "video-moi";
+    const topicText = body.topic?.trim() || "";
     const preliminarySlug = body.slug?.trim()
       ? assertSafeId(slugifyVietnamese(body.slug), "Slug")
-      : slugifyVietnamese(deriveCleanTopicForSlug(topicText));
+      : slugifyVietnamese(deriveCleanTopicForSlug(topicText, body.attachedDocs) || "video-moi");
     const docStagingDir = resolveWorkspaceDocStagingDir(
       config,
       path.join(config.paths.projectsDir, preliminarySlug, "sources"),
@@ -1320,6 +1364,7 @@ async function handleApi(
     if (body.customPrompt?.trim()) {
       const customIngest = ingestReferencedDocuments(config, body.customPrompt.trim(), {
         stagingDir: docStagingDir,
+        attachedDocs: body.attachedDocs,
         strict: true,
       });
       finalPrompt = customIngest.promptContextBlock
@@ -1683,13 +1728,15 @@ async function handleApi(
       count?: number;
       negativeNotes?: string;
       attachedAssets?: string[];
+      attachedDocs?: UploadedDocRef[];
       engine?: string;
       model?: string;
     }>(req);
 
     const promptText = (body.prompt || "").trim();
-    if (!promptText) {
-      sendJson(res, 400, { error: "Vui lòng nhập mô tả ảnh hoặc nội dung poster." });
+    const hasAttachedDocs = Array.isArray(body.attachedDocs) && body.attachedDocs.length > 0;
+    if (!promptText && !hasAttachedDocs) {
+      sendJson(res, 400, { error: "Vui lòng nhập mô tả ảnh, nội dung poster hoặc đính kèm tệp tài liệu." });
       return true;
     }
 
@@ -1699,7 +1746,8 @@ async function handleApi(
 
     const stamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
     const shortHash = crypto.randomBytes(2).toString("hex");
-    const slugPart = slugifyVietnamese(deriveCleanTopicForSlug(promptText)).slice(0, 26) || "poster";
+    const slugPart =
+      slugifyVietnamese(deriveCleanTopicForSlug(promptText, body.attachedDocs)).slice(0, 26) || "poster";
     const posterId = `${stamp}-${slugPart}-${shortHash}`;
     const posterDocStagingDir = resolveWorkspaceDocStagingDir(
       config,
@@ -1708,11 +1756,17 @@ async function handleApi(
     );
     const posterDocIngest = ingestReferencedDocuments(config, promptText, {
       stagingDir: posterDocStagingDir,
+      attachedDocs: body.attachedDocs,
       strict: true,
     });
+    const basePosterText =
+      posterDocIngest.sanitizedText.trim() ||
+      (posterDocIngest.documents.length > 0
+        ? `Thiết kế poster tóm tắt nội dung từ tài liệu đính kèm (${posterDocIngest.documents.map((d) => d.fileName).join(", ")}).`
+        : promptText);
     const enrichedPosterPrompt = posterDocIngest.promptContextBlock
-      ? `${posterDocIngest.sanitizedText}\n\n${posterDocIngest.promptContextBlock}`
-      : posterDocIngest.sanitizedText;
+      ? `${basePosterText}\n\n${posterDocIngest.promptContextBlock}`
+      : basePosterText;
 
     const usePoster = shouldUsePosterEngine(
       enrichedPosterPrompt,
@@ -1724,11 +1778,12 @@ async function handleApi(
       const engine = resolveRequestedEngine(body.engine);
       const aspect = normalizePosterAspect(body.aspect);
       const preset = pickPosterStylePreset(body.posterStyle, enrichedPosterPrompt);
+      const cleanTitleSrc = deriveCleanTopicForSlug(promptText, body.attachedDocs) || "Poster tài liệu";
       const shortTitle =
-        deriveCleanTopicForSlug(promptText)
+        cleanTitleSrc
           .split(/\r?\n/)
           .map((l) => l.trim())
-          .find((l) => l.length > 8 && !/^kính\s+gửi/i.test(l)) || deriveCleanTopicForSlug(promptText);
+          .find((l) => l.length > 8 && !/^kính\s+gửi/i.test(l)) || cleanTitleSrc;
 
       const job = await jobManager.startPosterDesignJob({
         kind: "create-poster",
@@ -1837,15 +1892,21 @@ async function handleApi(
       aspect?: "16:9" | "4:3";
       notes?: string;
       audience?: string;
+      attachedDocs?: UploadedDocRef[];
       engine?: string;
       model?: string;
     }>(req);
-    if (!body.topic?.trim()) {
-      sendJson(res, 400, { error: "Vui lòng nhập chủ đề bộ slide thuyết trình." });
+    const hasDocs = Array.isArray(body.attachedDocs) && body.attachedDocs.length > 0;
+    if (!body.topic?.trim() && !hasDocs) {
+      sendJson(res, 400, { error: "Vui lòng nhập chủ đề hoặc đính kèm tệp tài liệu để tạo slide." });
       return true;
     }
     const engine = resolveRequestedEngine(body.engine);
-    const compiled = buildCreateSlidePrompt(config, { ...body, strictDocuments: true });
+    const compiled = buildCreateSlidePrompt(config, {
+      ...body,
+      topic: body.topic?.trim() || "",
+      strictDocuments: true,
+    });
     const job = await jobManager.startSlideDeckJob({
       kind: "create-slide",
       title: `Tạo slide: ${compiled.slug}`,

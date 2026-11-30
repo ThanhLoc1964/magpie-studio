@@ -1720,6 +1720,99 @@ a:focus-visible {
   border-color: var(--accent);
 }
 
+.composer-box.drag-over {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.doc-attach-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.doc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 7px 4px 6px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+[data-studio-skin="atelier"] .doc-chip {
+  background: var(--surface);
+}
+
+.doc-chip-ext {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.doc-chip-name {
+  font-weight: 600;
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-chip-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+
+.doc-chip-rm {
+  background: none;
+  border: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.doc-chip-rm:hover {
+  color: var(--danger);
+}
+
+.pill-attach {
+  min-height: 32px;
+  height: auto;
+  padding: 4px 10px;
+}
+
+.pill-attach.has-files {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--ink);
+}
+
+.pill-attach.has-files svg {
+  color: var(--accent);
+}
+
+.pill-attach.uploading {
+  opacity: 0.72;
+  cursor: wait;
+}
+
 .composer-top {
   display: flex;
   align-items: center;

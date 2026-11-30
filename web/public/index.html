@@ -333,12 +333,30 @@
                   class="composer-input"
                   rows="2"
                   spellcheck="false"
-                  placeholder="Mô tả chủ đề video cần dựng… (VD: Giải thích vì sao cà phê phin Việt Nam đậm đặc hơn Espresso, hoặc dán nội dung bài viết / đường dẫn DOCX, PDF, MD)"
+                  placeholder="Mô tả chủ đề video cần dựng… hoặc bấm Đính kèm / kéo thả file DOCX, PDF, PPTX, MD, TXT vào đây"
                 ></textarea>
                 <div class="composer-hint" id="studio-tpl-hint"></div>
+                <div class="doc-attach-strip hidden" id="video-attached-docs-list"></div>
+                <input
+                  type="file"
+                  id="video-doc-upload-input"
+                  class="hidden"
+                  multiple
+                  accept=".docx,.doc,.pdf,.pptx,.xlsx,.odt,.odp,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.rtf,.png,.jpg,.jpeg,.webp"
+                />
 
                 <div class="composer-bar">
                   <div class="pill-controls">
+                    <button
+                      class="pill-toggle pill-attach"
+                      id="btn-attach-video-doc"
+                      type="button"
+                      title="Đính kèm tệp tài liệu (DOCX, PDF, PPTX, XLSX, MD, TXT, ảnh) để AI đọc trực tiếp"
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                      <span id="btn-attach-video-doc-label">Đính kèm</span>
+                    </button>
+
                     <label class="pill-select" title="Tỷ lệ khung hình">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="18" rx="2"/></svg>
                       <select id="studio-aspect" aria-label="Tỷ lệ khung hình"></select>
@@ -436,10 +454,27 @@
                   class="composer-input"
                   rows="3"
                   spellcheck="false"
-                  placeholder="Dán nội dung thông báo + link logo Wikipedia / link Zalo để thiết kế Poster chuẩn tiếng Việt có mã QR, hoặc mô tả cảnh để vẽ Tranh AI…"
+                  placeholder="Dán nội dung thông báo + link logo/Zalo, hoặc đính kèm file DOCX/PDF để thiết kế Poster, hoặc mô tả cảnh để vẽ Tranh AI…"
                 ></textarea>
+                <div class="doc-attach-strip hidden" id="image-attached-docs-list"></div>
+                <input
+                  type="file"
+                  id="image-doc-upload-input"
+                  class="hidden"
+                  multiple
+                  accept=".docx,.doc,.pdf,.pptx,.xlsx,.odt,.odp,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.rtf,.png,.jpg,.jpeg,.webp"
+                />
                 <div class="composer-bar">
                   <div class="pill-controls">
+                    <button
+                      class="pill-toggle pill-attach"
+                      id="btn-attach-image-doc"
+                      type="button"
+                      title="Đính kèm tệp thông báo / tài liệu (DOCX, PDF, TXT, MD) để thiết kế Poster"
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                      <span id="btn-attach-image-doc-label">Đính kèm</span>
+                    </button>
                     <label class="pill-select" title="Tỷ lệ khung hình ảnh / poster">
                       <select id="img-aspect" aria-label="Tỷ lệ ảnh">
                         <option value="4:5" selected>4:5 Poster dọc</option>
@@ -471,10 +506,27 @@
                   class="composer-input"
                   rows="2"
                   spellcheck="false"
-                  placeholder="Nhập chủ đề hoặc dán dàn ý bài thuyết trình… (VD: Kiến trúc AI Agent trong doanh nghiệp 2026 — bài toán thực tế, chi phí vận hành và lộ trình triển khai 90 ngày)"
+                  placeholder="Nhập chủ đề, dán dàn ý hoặc đính kèm file DOCX, PDF, PPTX, MD để tạo bộ slide thuyết trình…"
                 ></textarea>
+                <div class="doc-attach-strip hidden" id="slide-attached-docs-list"></div>
+                <input
+                  type="file"
+                  id="slide-doc-upload-input"
+                  class="hidden"
+                  multiple
+                  accept=".docx,.doc,.pdf,.pptx,.xlsx,.odt,.odp,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.rtf,.png,.jpg,.jpeg,.webp"
+                />
                 <div class="composer-bar">
                   <div class="pill-controls">
+                    <button
+                      class="pill-toggle pill-attach"
+                      id="btn-attach-slide-doc"
+                      type="button"
+                      title="Đính kèm tệp tài liệu (DOCX, PDF, PPTX, XLSX, MD, TXT) để chuyển thành Slide"
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                      <span id="btn-attach-slide-doc-label">Đính kèm</span>
+                    </button>
                     <label class="pill-select" title="Số lượng trang slide">
                       <select id="slide-count" aria-label="Số trang slide">
                         <option value="6">6 slide</option>

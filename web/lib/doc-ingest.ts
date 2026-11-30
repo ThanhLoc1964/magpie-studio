@@ -5,6 +5,22 @@ import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import type { ResolvedStudioConfig } from "../../scripts/lib/studio-config";
 
+export interface UploadedDocRef {
+  id: string;
+  filename: string;
+}
+
+export interface UploadedDocMeta {
+  id: string;
+  filename: string;
+  ext: string;
+  kind: "text" | "pdf" | "image";
+  sizeKb: number;
+  charCount: number;
+  extractor: string;
+  warning?: string;
+}
+
 export interface DetectedLocalPath {
   rawMatch: string;
   resolvedPath: string;
@@ -93,6 +109,31 @@ const EXT_PATTERN = KNOWN_DOC_EXTS.join("|");
 const MAX_ARCHIVE_BYTES = 80 * 1024 * 1024; // 80 MB safety cap
 const MAX_XML_ENTRY_BYTES = 25 * 1024 * 1024; // 25 MB safety cap
 const MAX_PLAIN_TEXT_BYTES = 15 * 1024 * 1024; // 15 MB safety cap
+
+export function isSupportedDocumentExt(ext: string): boolean {
+  return KNOWN_EXT_SET.has(ext.toLowerCase());
+}
+
+export function getUploadedDocsDir(config: ResolvedStudioConfig): string {
+  const dir = resolveWorkspaceDocStagingDir(
+    config,
+    path.join(config.paths.cacheDir, "uploaded-docs"),
+    "uploaded-docs"
+  );
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+export function resolveUploadedDocumentPath(
+  config: ResolvedStudioConfig,
+  id: string
+): string | null {
+  const safeId = path.basename(String(id || "").trim());
+  if (!safeId || safeId.includes("..")) return null;
+  const full = path.join(getUploadedDocsDir(config), safeId);
+  if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return null;
+  return full;
+}
 
 function localSlug(input: string): string {
   const normalized = input
@@ -303,9 +344,20 @@ const GENERIC_PROMPT_STOPWORDS = new Set([
  * local file paths (e.g., `"D:\02_Learning\UIT\Đề cương đồ án tốt nghiệp.docx" đọc cái này và tạo video`
  * -> `"Đề cương đồ án tốt nghiệp"` -> slug `"de-cuong-do-an-tot-nghiep"`).
  */
-export function deriveCleanTopicForSlug(topic: string): string {
+export function deriveCleanTopicForSlug(
+  topic: string,
+  attachedDocs?: UploadedDocRef[]
+): string {
   const detected = detectLocalFilePaths(topic);
-  if (detected.length === 0) return topic;
+  const uploadedStems = (attachedDocs || [])
+    .map((d) => {
+      const name = (d.filename || "").trim();
+      const ext = path.extname(name);
+      return path.basename(name, ext).trim();
+    })
+    .filter(Boolean);
+
+  if (detected.length === 0 && uploadedStems.length === 0) return topic;
 
   let stripped = topic;
   const stems: string[] = [];
@@ -314,6 +366,9 @@ export function deriveCleanTopicForSlug(topic: string): string {
     const stem = path.basename(item.resolvedPath, ext).trim();
     if (stem) stems.push(stem);
     stripped = stripped.split(item.rawMatch).join(" ");
+  }
+  for (const s of uploadedStems) {
+    if (!stems.includes(s)) stems.push(s);
   }
 
   const remainingWords = stripped
@@ -328,9 +383,14 @@ export function deriveCleanTopicForSlug(topic: string): string {
   const primaryStem = stems[0] || "";
   if (!primaryStem) return topic;
 
-  // If the rest of the prompt is just boilerplate like "đọc cái này và tạo video", use the document filename cleanly
+  // If the rest of the prompt is empty or boilerplate like "đọc cái này và tạo video", use the document filename cleanly
   if (remainingWords.length <= 1) {
     return primaryStem;
+  }
+
+  // If the user explicitly typed a meaningful topic alongside uploaded docs (without pasted path), keep topic clean
+  if (detected.length === 0 && remainingWords.length >= 3) {
+    return topic;
   }
 
   return `${primaryStem} ${stripped.replace(/\s+/g, " ").trim()}`;
@@ -1014,19 +1074,135 @@ function tryExtractLegacyDocText(
 // MAIN INGESTION PIPELINE (STAGE INSIDE WORKSPACE + INJECT INTO PROMPT)
 // ============================================================================
 
+interface ExtractedSingleResult {
+  kind: IngestedDocument["kind"];
+  extractedText?: string;
+  extractor: string;
+  warning?: string;
+}
+
+function extractDocumentContent(
+  config: ResolvedStudioConfig,
+  filePath: string,
+  displayFileName: string,
+  extRaw?: string
+): ExtractedSingleResult {
+  const ext = (extRaw || path.extname(displayFileName) || path.extname(filePath)).toLowerCase();
+
+  if (IMAGE_EXT_SET.has(ext)) {
+    return { kind: "image", extractor: "staged-image" };
+  }
+
+  if (ext === ".pdf") {
+    const localPdf = tryExtractPdfTextLocally(config, filePath);
+    if (localPdf) {
+      return {
+        kind: "pdf",
+        extractedText: localPdf.text,
+        extractor: localPdf.extractor,
+      };
+    }
+    return {
+      kind: "pdf",
+      extractor: "staged-pdf",
+      warning: `PDF "${displayFileName}" sẽ được đưa vào workspace để Antigravity đọc đa phương thức trực tiếp.`,
+    };
+  }
+
+  let extractedText: string | undefined;
+  let extractor = "plain-text";
+
+  if (ext === ".docx") {
+    extractedText = extractDocxText(filePath);
+    extractor = "docx-xml";
+  } else if (ext === ".pptx") {
+    extractedText = extractPptxText(filePath);
+    extractor = "pptx-xml";
+  } else if (ext === ".xlsx") {
+    extractedText = extractXlsxText(filePath);
+    extractor = "xlsx-xml";
+  } else if (ext === ".odt" || ext === ".odp") {
+    extractedText = extractOdtText(filePath);
+    extractor = "odt-xml";
+  } else if (ext === ".html" || ext === ".htm") {
+    extractedText = extractHtmlText(filePath);
+    extractor = "html-text";
+  } else if (ext === ".rtf") {
+    extractedText = extractRtfText(filePath);
+    extractor = "rtf-text";
+  } else if (ext === ".doc") {
+    const legacy = tryExtractLegacyDocText(config, filePath);
+    if (!legacy) {
+      throw new Error(
+        `Tệp Word định dạng cũ ".doc" (${displayFileName}) không thể đọc trực tiếp khi máy chưa có LibreOffice/Word COM. Hãy mở bằng Word rồi Save As sang ".docx" hoặc ".pdf".`
+      );
+    }
+    extractedText = legacy;
+    extractor = "legacy-doc";
+  } else if (PLAIN_TEXT_EXT_SET.has(ext) || !ext) {
+    extractedText = readPlainTextFile(filePath);
+    extractor = "plain-text";
+  } else {
+    const probe = fs.readFileSync(filePath).subarray(0, 1024);
+    if (probe.includes(0)) {
+      throw new Error(
+        `Định dạng tệp "${ext}" (${displayFileName}) là tệp nhị phân chưa được hỗ trợ trích xuất tự động. Hãy chuyển sang .docx, .pdf, .pptx, .xlsx, .md hoặc .txt.`
+      );
+    }
+    extractedText = readPlainTextFile(filePath);
+    extractor = "plain-text";
+  }
+
+  if (!extractedText || extractedText.trim().length === 0) {
+    throw new Error(
+      `Tệp "${displayFileName}" không chứa nội dung văn bản nào đọc được (có thể tệp rỗng hoặc chỉ chứa ảnh scan).`
+    );
+  }
+
+  return { kind: "text", extractedText, extractor };
+}
+
+/**
+ * Validates and probes an uploaded document right after upload so the Web UI
+ * can immediately show extracted character counts or surface format errors.
+ */
+export function probeUploadedDocument(
+  config: ResolvedStudioConfig,
+  savedPath: string,
+  originalFilename: string
+): UploadedDocMeta {
+  const ext = path.extname(originalFilename || savedPath).toLowerCase();
+  const stat = fs.statSync(savedPath);
+  const sizeKb = Math.max(1, Math.round(stat.size / 1024));
+  const res = extractDocumentContent(config, savedPath, originalFilename, ext);
+  return {
+    id: path.basename(savedPath),
+    filename: originalFilename,
+    ext,
+    kind: res.kind,
+    sizeKb,
+    charCount: res.extractedText ? res.extractedText.length : 0,
+    extractor: res.extractor,
+    warning: res.warning,
+  };
+}
+
 export function ingestReferencedDocuments(
   config: ResolvedStudioConfig,
   rawText: string,
   options: {
     /** Staging directory MUST be inside config.workspaceRoot so agy CLI can read it without permission prompts */
     stagingDir: string;
+    attachedDocs?: UploadedDocRef[];
     inlineCharBudget?: number;
     /** If true, throw immediately when an explicitly referenced local file does not exist or cannot be extracted */
     strict?: boolean;
   }
 ): DocumentIngestionResult {
   const detected = detectLocalFilePaths(rawText);
-  if (detected.length === 0) {
+  const uploadedRefs = Array.isArray(options.attachedDocs) ? options.attachedDocs : [];
+
+  if (detected.length === 0 && uploadedRefs.length === 0) {
     return {
       sanitizedText: rawText,
       promptContextBlock: "",
@@ -1042,44 +1218,84 @@ export function ingestReferencedDocuments(
   const warnings: string[] = [];
   let sanitizedText = rawText;
 
-  fs.mkdirSync(options.stagingDir, { recursive: true });
+  interface CandidateItem {
+    sourcePath: string;
+    displayFileName: string;
+    ext: string;
+    rawMatch?: string;
+  }
+  const candidates: CandidateItem[] = [];
+  const seenResolved = new Set<string>();
 
-  for (let i = 0; i < detected.length; i++) {
-    const item = detected[i];
+  for (const ref of uploadedRefs) {
+    const resolved = resolveUploadedDocumentPath(config, ref.id);
+    if (!resolved) {
+      missingPaths.push(ref.filename || ref.id);
+      continue;
+    }
+    const key = process.platform === "win32" ? resolved.toLowerCase() : resolved;
+    if (seenResolved.has(key)) continue;
+    seenResolved.add(key);
+    const displayFileName = path.basename(ref.filename || resolved);
+    candidates.push({
+      sourcePath: resolved,
+      displayFileName,
+      ext: path.extname(displayFileName || resolved).toLowerCase(),
+    });
+  }
+
+  for (const item of detected) {
     if (!item.exists) {
       missingPaths.push(item.resolvedPath);
       continue;
     }
+    const key = process.platform === "win32" ? item.resolvedPath.toLowerCase() : item.resolvedPath;
+    if (seenResolved.has(key)) continue;
+    seenResolved.add(key);
+    candidates.push({
+      sourcePath: item.resolvedPath,
+      displayFileName: path.basename(item.resolvedPath),
+      ext: item.ext,
+      rawMatch: item.rawMatch,
+    });
+  }
 
-    const fileName = path.basename(item.resolvedPath);
-    const stem = localSlug(path.basename(item.resolvedPath, item.ext));
-    const prefix = detected.length > 1 ? `${String(i + 1).padStart(2, "0")}-` : "";
+  if (candidates.length > 0) {
+    fs.mkdirSync(options.stagingDir, { recursive: true });
+  }
 
-    let kind: IngestedDocument["kind"] = "text";
-    let extractedText: string | undefined;
-    let extractor = "utf8";
+  for (let i = 0; i < candidates.length; i++) {
+    const item = candidates[i];
+    const fileName = item.displayFileName;
+    const stem = localSlug(path.basename(fileName, item.ext));
+    const prefix = candidates.length > 1 ? `${String(i + 1).padStart(2, "0")}-` : "";
+
+    let extracted: ExtractedSingleResult;
+    try {
+      extracted = extractDocumentContent(config, item.sourcePath, fileName, item.ext);
+    } catch (err) {
+      const msg = (err as Error).message;
+      if (options.strict) throw new Error(msg);
+      warnings.push(msg);
+      continue;
+    }
+
+    const { kind, extractedText, extractor } = extracted;
     let workspaceRelPath = "";
     let stagedBinaryRelPath: string | undefined;
 
-    if (IMAGE_EXT_SET.has(item.ext)) {
-      kind = "image";
-      extractor = "staged-image";
+    if (kind === "image") {
       const dest = path.join(options.stagingDir, `${prefix}${stem}${item.ext}`);
-      fs.copyFileSync(item.resolvedPath, dest);
+      fs.copyFileSync(item.sourcePath, dest);
       workspaceRelPath = toWorkspaceRelPosix(config.workspaceRoot, dest);
       stagedBinaryRelPath = workspaceRelPath;
-    } else if (item.ext === ".pdf") {
-      kind = "pdf";
+    } else if (kind === "pdf") {
       const destPdf = path.join(options.stagingDir, `${prefix}${stem}.pdf`);
-      fs.copyFileSync(item.resolvedPath, destPdf);
+      fs.copyFileSync(item.sourcePath, destPdf);
       stagedBinaryRelPath = toWorkspaceRelPosix(config.workspaceRoot, destPdf);
       workspaceRelPath = stagedBinaryRelPath;
-      extractor = "staged-pdf";
 
-      const localPdf = tryExtractPdfTextLocally(config, item.resolvedPath);
-      if (localPdf) {
-        extractedText = localPdf.text;
-        extractor = localPdf.extractor;
+      if (extractedText) {
         const mdDest = path.join(options.stagingDir, `${prefix}${stem}.extracted.md`);
         fs.writeFileSync(
           mdDest,
@@ -1092,57 +1308,7 @@ export function ingestReferencedDocuments(
           `PDF "${fileName}" đã được chép vào workspace (${stagedBinaryRelPath}) để Antigravity đọc trực tiếp.`
         );
       }
-    } else if (item.ext === ".docx") {
-      extractedText = extractDocxText(item.resolvedPath);
-      extractor = "docx-xml";
-    } else if (item.ext === ".pptx") {
-      extractedText = extractPptxText(item.resolvedPath);
-      extractor = "pptx-xml";
-    } else if (item.ext === ".xlsx") {
-      extractedText = extractXlsxText(item.resolvedPath);
-      extractor = "xlsx-xml";
-    } else if (item.ext === ".odt" || item.ext === ".odp") {
-      extractedText = extractOdtText(item.resolvedPath);
-      extractor = "odt-xml";
-    } else if (item.ext === ".html" || item.ext === ".htm") {
-      extractedText = extractHtmlText(item.resolvedPath);
-      extractor = "html-text";
-    } else if (item.ext === ".rtf") {
-      extractedText = extractRtfText(item.resolvedPath);
-      extractor = "rtf-text";
-    } else if (item.ext === ".doc") {
-      const legacy = tryExtractLegacyDocText(config, item.resolvedPath);
-      if (!legacy) {
-        const msg = `Tệp Word định dạng cũ ".doc" (${fileName}) không thể đọc trực tiếp khi máy chưa có LibreOffice/Word COM. Hãy mở bằng Word rồi chọn Save As sang ".docx" hoặc ".pdf" và chạy lại.`;
-        if (options.strict) throw new Error(msg);
-        warnings.push(msg);
-        continue;
-      }
-      extractedText = legacy;
-      extractor = "legacy-doc";
-    } else if (PLAIN_TEXT_EXT_SET.has(item.ext) || !item.ext) {
-      extractedText = readPlainTextFile(item.resolvedPath);
-      extractor = "plain-text";
     } else {
-      // Unknown file extension that exists on disk — try UTF-8 read if not binary
-      const probe = fs.readFileSync(item.resolvedPath).subarray(0, 1024);
-      if (probe.includes(0)) {
-        const msg = `Định dạng tệp "${item.ext}" (${fileName}) là tệp nhị phân chưa được hỗ trợ trích xuất tự động. Hãy chuyển sang .docx, .pdf, .md hoặc .txt.`;
-        if (options.strict) throw new Error(msg);
-        warnings.push(msg);
-        continue;
-      }
-      extractedText = readPlainTextFile(item.resolvedPath);
-      extractor = "plain-text";
-    }
-
-    if (kind === "text") {
-      if (!extractedText || extractedText.trim().length === 0) {
-        const msg = `Tệp "${fileName}" không chứa nội dung văn bản nào đọc được (có thể tệp rỗng hoặc chỉ chứa ảnh scan).`;
-        if (options.strict) throw new Error(msg);
-        warnings.push(msg);
-        continue;
-      }
       const mdDest = path.join(options.stagingDir, `${prefix}${stem}.extracted.md`);
       fs.writeFileSync(
         mdDest,
@@ -1153,11 +1319,11 @@ export function ingestReferencedDocuments(
     }
 
     const charCount = extractedText ? extractedText.length : 0;
-    const perDocBudget = Math.max(4000, Math.floor(inlineBudget / Math.max(1, detected.length)));
+    const perDocBudget = Math.max(4000, Math.floor(inlineBudget / Math.max(1, candidates.length)));
     const truncatedInPrompt = charCount > perDocBudget;
 
     documents.push({
-      originalPath: item.resolvedPath,
+      originalPath: item.sourcePath,
       fileName,
       ext: item.ext,
       kind,
@@ -1169,22 +1335,24 @@ export function ingestReferencedDocuments(
       extractor,
     });
 
-    // Replace raw out-of-workspace path in the prompt so AI NEVER attempts read_file outside workspace!
-    const replacementLabel =
-      kind === "text"
-        ? `tài liệu "${fileName}" (nội dung đã được trích xuất sẵn bên dưới và lưu tại \`${workspaceRelPath}\`)`
-        : kind === "pdf"
-          ? extractedText
-            ? `tài liệu PDF "${fileName}" (đã trích xuất bên dưới, bản PDF trong workspace tại \`${stagedBinaryRelPath}\`)`
-            : `tài liệu PDF "${fileName}" (đã chép vào workspace tại \`${stagedBinaryRelPath}\` — hãy dùng \`read_file\` đọc file này)`
-          : `hình ảnh "${fileName}" (đã chép vào workspace tại \`${workspaceRelPath}\` — hãy dùng \`read_file\` xem file này)`;
+    if (item.rawMatch) {
+      // Replace raw out-of-workspace path in the prompt so AI NEVER attempts read_file outside workspace!
+      const replacementLabel =
+        kind === "text"
+          ? `tài liệu "${fileName}" (nội dung đã được trích xuất sẵn bên dưới và lưu tại \`${workspaceRelPath}\`)`
+          : kind === "pdf"
+            ? extractedText
+              ? `tài liệu PDF "${fileName}" (đã trích xuất bên dưới, bản PDF trong workspace tại \`${stagedBinaryRelPath}\`)`
+              : `tài liệu PDF "${fileName}" (đã chép vào workspace tại \`${stagedBinaryRelPath}\` — hãy dùng \`read_file\` đọc file này)`
+            : `hình ảnh "${fileName}" (đã chép vào workspace tại \`${workspaceRelPath}\` — hãy dùng \`read_file\` xem file này)`;
 
-    sanitizedText = sanitizedText.split(item.rawMatch).join(replacementLabel);
+      sanitizedText = sanitizedText.split(item.rawMatch).join(replacementLabel);
+    }
   }
 
   if (options.strict && missingPaths.length > 0 && documents.length === 0) {
     throw new Error(
-      `Không tìm thấy tệp tài liệu tại đường dẫn: ${missingPaths.join(", ")}. Hãy kiểm tra lại đường dẫn file trên máy.`
+      `Không tìm thấy tệp tài liệu: ${missingPaths.join(", ")}. Hãy kiểm tra lại đường dẫn hoặc tải tệp lên lại.`
     );
   }
 
@@ -1200,7 +1368,7 @@ export function ingestReferencedDocuments(
 
   const blockLines: string[] = [
     `## Tài liệu nguồn đính kèm (ĐÃ TRÍCH XUẤT & ĐƯA SẴN VÀO WORKSPACE)`,
-    `- **QUAN TRỌNG:** Hệ thống Local Agent đã tự động đọc và trích xuất nội dung từ tệp trên máy người dùng vào trong workspace. **TUYỆT ĐỐI KHÔNG gọi \`read_file\` ra đường dẫn gốc ngoài workspace** (sẽ bị từ chối quyền trong chế độ tự động).`,
+    `- **QUAN TRỌNG:** Hệ thống Local Agent đã tự động đọc và trích xuất nội dung từ tệp tài liệu người dùng cung cấp vào trong workspace. **TUYỆT ĐỐI KHÔNG gọi \`read_file\` ra đường dẫn gốc ngoài workspace** (sẽ bị từ chối quyền trong chế độ tự động).`,
   ];
 
   const perDocBudget = Math.max(4000, Math.floor(inlineBudget / documents.length));

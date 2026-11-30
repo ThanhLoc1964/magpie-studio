@@ -10,6 +10,7 @@ import {
   ingestReferencedDocuments,
   resolveWorkspaceDocStagingDir,
   type IngestedDocument,
+  type UploadedDocRef,
 } from "./doc-ingest";
 
 // ============================================================================
@@ -983,6 +984,7 @@ export function buildCreateSlidePrompt(
     aspect?: "16:9" | "4:3";
     notes?: string;
     audience?: string;
+    attachedDocs?: UploadedDocRef[];
     strictDocuments?: boolean;
   }
 ): {
@@ -994,7 +996,7 @@ export function buildCreateSlidePrompt(
 } {
   const slug = assertSafeId(
     input.slug?.trim() ||
-      slugifyVietnamese(deriveCleanTopicForSlug(input.topic)).slice(0, 42) ||
+      slugifyVietnamese(deriveCleanTopicForSlug(input.topic, input.attachedDocs)).slice(0, 42) ||
       `slide-${Date.now().toString(36)}`,
     "Slide slug"
   );
@@ -1008,6 +1010,7 @@ export function buildCreateSlidePrompt(
   );
   const topicIngest = ingestReferencedDocuments(config, input.topic.trim(), {
     stagingDir: docStagingDir,
+    attachedDocs: input.attachedDocs,
     strict: Boolean(input.strictDocuments),
   });
   const notesIngest = input.notes?.trim()
@@ -1036,7 +1039,7 @@ export function buildCreateSlidePrompt(
     `Hãy biên soạn một bộ **Slide Thuyết Trình Tiếng Việt** chất lượng cao và ghi trực tiếp file JSON vào đường dẫn tuyệt đối: \`${deckJsonPath}\`.`,
     ``,
     `## Yêu cầu nội dung`,
-    `- **Chủ đề:** ${topicIngest.sanitizedText}`,
+    `- **Chủ đề:** ${topicIngest.sanitizedText || (ingestedDocs.length ? `Trình bày nội dung từ tài liệu đính kèm (${ingestedDocs.map((d) => d.fileName).join(", ")})` : "Bài thuyết trình mới")}`,
     `- **Loại deck:** ${deckType}`,
     `- **Số trang mục tiêu:** đúng ${count} slide (mở đầu bằng \`cover\`, kết thúc bằng \`closing\`, ở giữa phối hợp linh hoạt \`bullets\`, \`two-col\`, \`metrics\`, \`timeline\`, \`section\`, \`quote\`).`,
     `- **Đối tượng người nghe:** ${input.audience?.trim() || "Người xem chuyên môn & học viên tiếng Việt"}`,
