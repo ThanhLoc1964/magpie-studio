@@ -20,3 +20,6 @@ src
 *.jpg
 *.webp
 *.log
+!web/public/*.png
+!web/public/*.jpg
+!web/public/*.webp
