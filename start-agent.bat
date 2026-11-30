@@ -35,22 +35,22 @@ where git >nul 2>&1
 if errorlevel 1 goto skip_auto_update
 
 set "DIRTY_COUNT="
-for /f %%d in ('git status --porcelain --untracked-files=no 2^>nul') do set "DIRTY_COUNT=1"
+for /f %%d in ('git -c "safe.directory=*" status --porcelain -uno 2^>nul') do set "DIRTY_COUNT=1"
 if defined DIRTY_COUNT goto skip_auto_update
 
 echo [Cap nhat] Dang kiem tra ban moi tren GitHub...
-git fetch origin main --quiet >nul 2>&1
+git -c "safe.directory=*" fetch origin main --quiet >nul 2>&1
 if errorlevel 1 goto skip_auto_update
 
 set "BEHIND_COUNT=0"
-for /f %%c in ('git rev-list --count HEAD..origin/main 2^>nul') do set "BEHIND_COUNT=%%c"
+for /f %%c in ('git -c "safe.directory=*" rev-list --count HEAD..origin/main 2^>nul') do set "BEHIND_COUNT=%%c"
 if "%BEHIND_COUNT%"=="0" goto skip_auto_update
 if "%BEHIND_COUNT%"=="" goto skip_auto_update
 
 set "OLD_HEAD="
-for /f %%h in ('git rev-parse HEAD 2^>nul') do set "OLD_HEAD=%%h"
+for /f %%h in ('git -c "safe.directory=*" rev-parse HEAD 2^>nul') do set "OLD_HEAD=%%h"
 echo [Cap nhat] Phat hien %BEHIND_COUNT% ban cap nhat moi -^> dang tu dong tai ve...
-git pull --ff-only origin main
+git -c "safe.directory=*" pull --ff-only origin main
 if errorlevel 1 (
   echo [!] Khong the tu dong cap nhat ^(se tiep tuc chay phien ban hien tai^).
   goto skip_auto_update
@@ -58,7 +58,7 @@ if errorlevel 1 (
 echo [OK] Da cap nhat len phien ban moi nhat!
 
 if defined OLD_HEAD (
-  git diff --name-only %OLD_HEAD% HEAD 2>nul | findstr /i /r "^package\.json$ ^package-lock\.json$" >nul
+  git -c "safe.directory=*" diff --name-only %OLD_HEAD% HEAD 2>nul | findstr /i /r "^package\.json$ ^package-lock\.json$" >nul
   if not errorlevel 1 (
     echo [Cap nhat] Phat hien thu vien moi -^> dang chay npm install...
     call npm install --no-audit --no-fund

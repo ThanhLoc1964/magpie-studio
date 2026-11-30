@@ -138,6 +138,25 @@ interface AgentUpdateStatus {
 let cachedUpdateStatus: { expiresAt: number; data: AgentUpdateStatus } | null = null;
 let updateInProgress = false;
 
+function normalizeGitSafeDir(dirPath: string): string {
+  const normalized = dirPath.replace(/\\/g, "/");
+  const trimmed = normalized.length > 3 ? normalized.replace(/\/+$/, "") : normalized;
+  return /^[a-z]:/.test(trimmed) ? trimmed[0].toUpperCase() + trimmed.slice(1) : trimmed;
+}
+
+const GIT_SAFE_DIRECTORY_ARGS: string[] = (() => {
+  const dirs = new Set<string>([normalizeGitSafeDir(config.workspaceRoot)]);
+  try {
+    dirs.add(normalizeGitSafeDir(fs.realpathSync(config.workspaceRoot)));
+  } catch {}
+  const args: string[] = [];
+  for (const dir of dirs) {
+    args.push("-c", `safe.directory=${dir}`);
+  }
+  args.push("-c", "safe.directory=*");
+  return args;
+})();
+
 function runGit(
   args: string[],
   timeoutMs = 10000
@@ -145,7 +164,7 @@ function runGit(
   return new Promise((resolve) => {
     execFile(
       "git",
-      args,
+      [...GIT_SAFE_DIRECTORY_ARGS, ...args],
       {
         cwd: config.workspaceRoot,
         timeout: timeoutMs,

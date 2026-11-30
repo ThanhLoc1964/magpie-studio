@@ -4,6 +4,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export TEMP="$DIR/.tmp"
 export TMP="$DIR/.tmp"
 export TMPDIR="$DIR/.tmp"
@@ -25,16 +26,18 @@ fi
 
 # Auto-update from GitHub on launch (skips silently if offline or local tracked files are modified)
 if [ "${STUDIO_NO_AUTO_UPDATE:-0}" != "1" ] && [ -d "$DIR/.git" ] && command -v git >/dev/null 2>&1; then
-  if [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null || true)" ]; then
+  SAFE_DIR="$(pwd -P)"
+  GIT_SAFE=(git -c "safe.directory=$SAFE_DIR" -c 'safe.directory=*')
+  if [ -z "$("${GIT_SAFE[@]}" status --porcelain --untracked-files=no 2>/dev/null || true)" ]; then
     echo "[Cap nhat] Dang kiem tra ban moi tren GitHub..."
-    if git fetch origin main --quiet 2>/dev/null; then
-      BEHIND="$(git rev-list --count HEAD..origin/main 2>/dev/null || echo 0)"
+    if "${GIT_SAFE[@]}" fetch origin main --quiet 2>/dev/null; then
+      BEHIND="$("${GIT_SAFE[@]}" rev-list --count HEAD..origin/main 2>/dev/null || echo 0)"
       if [ "${BEHIND:-0}" -gt 0 ]; then
-        OLD_HEAD="$(git rev-parse HEAD 2>/dev/null || true)"
+        OLD_HEAD="$("${GIT_SAFE[@]}" rev-parse HEAD 2>/dev/null || true)"
         echo "[Cap nhat] Phat hien $BEHIND ban cap nhat moi -> dang tu dong tai ve..."
-        if git pull --ff-only origin main; then
+        if "${GIT_SAFE[@]}" pull --ff-only origin main; then
           echo "[OK] Da cap nhat len phien ban moi nhat!"
-          if [ -n "$OLD_HEAD" ] && git diff --name-only "$OLD_HEAD" HEAD 2>/dev/null | grep -Eq '^(package\.json|package-lock\.json)$'; then
+          if [ -n "$OLD_HEAD" ] && "${GIT_SAFE[@]}" diff --name-only "$OLD_HEAD" HEAD 2>/dev/null | grep -Eq '^(package\.json|package-lock\.json)$'; then
             echo "[Cap nhat] Phat hien thu vien moi -> dang chay npm install..."
             npm install --no-audit --no-fund
           fi

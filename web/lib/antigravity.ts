@@ -58,6 +58,9 @@ export function resolveAgyBin(): string | null {
     return null;
   }
 
+  const localUnixCandidate = path.join(os.homedir(), ".local", "bin", "agy");
+  if (fs.existsSync(localUnixCandidate)) return localUnixCandidate;
+
   try {
     const out = execFileSync("which", ["agy"], {
       encoding: "utf8",

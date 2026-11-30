@@ -3891,7 +3891,7 @@ function renderInstallCommandForOs(os) {
     if (stepsEl) {
       stepsEl.innerHTML = `
         <li>Mở ứng dụng <strong>Terminal</strong> trên macOS / Linux → dán lệnh trên và nhấn <strong>Enter</strong>.</li>
-        <li>Bộ cài tự tải mã nguồn vào <code>~/LocChomChia-Studio</code> và cài đặt thư viện cần thiết.</li>
+        <li>Bộ cài tự kiểm tra &amp; cài <strong>Git, Node.js (v20+), Antigravity CLI (<code>agy</code>)</strong>, tải mã nguồn vào <code>~/LocChomChia-Studio</code> và cài đặt thư viện cần thiết.</li>
         <li>Cài xong, Local Agent tự chạy và <strong>tự mở trình duyệt ghép nối sẵn — không cần copy Token thủ công!</strong></li>
       `;
     }
@@ -3900,7 +3900,7 @@ function renderInstallCommandForOs(os) {
     if (stepsEl) {
       stepsEl.innerHTML = `
         <li>Nhấn <strong>Win + X</strong> → mở <strong>Terminal / PowerShell</strong> → dán lệnh trên và nhấn <strong>Enter</strong>.</li>
-        <li>Bộ cài tự tải mã nguồn vào ổ ngoài ổ <code>C:</code> (nếu có), cài thư viện và tạo biểu tượng <strong>Lộc Chôm Chỉa Studio</strong> ngoài Desktop.</li>
+        <li>Bộ cài tự kiểm tra &amp; cài <strong>Git, Node.js (v20+), Antigravity CLI (<code>agy</code>)</strong>, tải mã nguồn vào ổ ngoài ổ <code>C:</code> (nếu có), cài thư viện và tạo biểu tượng <strong>Lộc Chôm Chỉa Studio</strong> ngoài Desktop.</li>
         <li>Cài xong, Local Agent tự chạy và <strong>tự mở trình duyệt ghép nối sẵn — không cần copy Token thủ công!</strong></li>
       `;
     }

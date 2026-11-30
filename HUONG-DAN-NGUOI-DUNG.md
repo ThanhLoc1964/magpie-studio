@@ -9,12 +9,12 @@ Toàn bộ giao diện mở trực tiếp trên trình duyệt, còn quá trình
 ## Cài đặt lần đầu (chỉ mất ~2 phút)
 
 ### 1. Chuẩn bị sẵn trên máy
-- **Node.js (v20+):** https://nodejs.org/ *(chọn bản LTS)*
-- **Git:** https://git-scm.com/downloads
+- **Node.js (v20+):** https://nodejs.org/ *(bộ cài tự động cài nếu chưa có)*
+- **Git:** https://git-scm.com/downloads *(bộ cài tự động cài nếu chưa có)*
+- **Antigravity CLI (`agy`):** https://antigravity.google/docs/getting-started *(bộ cài tự động cài nếu chưa có — sau đó chỉ cần gõ `agy` đăng nhập tài khoản Google 1 lần)*
 - **Google Chrome** hoặc **Microsoft Edge**
-- **Antigravity (`agy`)** đã cài và đăng nhập tài khoản của bạn *(để AI tự viết kịch bản, vẽ SVG 2D, thiết kế Poster & Slide)*
 
-> Trên Windows có `winget`, bộ cài 1 chạm bên dưới sẽ tự gợi ý cài luôn **Git** và **Node.js** nếu máy bạn chưa có.
+> Lệnh cài 1 chạm bên dưới sẽ **tự động kiểm tra và cài luôn Git, Node.js (v20+) và Antigravity CLI (`agy`)** nếu máy bạn chưa có.
 
 ### 2. Chạy đúng 1 dòng lệnh cài tự động
 
@@ -25,6 +25,7 @@ Toàn bộ giao diện mở trực tiếp trên trình duyệt, còn quá trình
    irm https://studio.locchomchia.io.vn/install.ps1 | iex
    ```
 3. Bộ cài sẽ tự động:
+   - Kiểm tra & tự cài **Git**, **Node.js (v20+)** và **Antigravity CLI (`agy`)** nếu máy chưa có.
    - Tải mã nguồn về ổ ngoài ổ `C:` (ưu tiên `D:\LocChomChia-Studio` nếu có, tránh đầy ổ C).
    - Cài đặt thư viện (cache nằm gọn trong thư mục cài).
    - Tạo biểu tượng **Lộc Chôm Chỉa Studio** ngay ngoài Desktop.
